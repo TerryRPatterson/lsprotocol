@@ -6,7 +6,7 @@ import json
 import hamcrest
 import jsonrpc
 import pytest
-from cattrs.errors import ClassValidationError
+from pydantic import ValidationError
 
 
 @pytest.mark.parametrize(
@@ -37,5 +37,5 @@ def test_exit_serialization(data, expected):
     ],
 )
 def test_exit_invalid(data):
-    with pytest.raises((ClassValidationError, KeyError)):
+    with pytest.raises((ValidationError, KeyError)):
         jsonrpc.from_json(data)

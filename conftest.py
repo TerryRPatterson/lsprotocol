@@ -5,7 +5,7 @@ import os
 import pathlib
 import sys
 
-sys.path.append(os.fspath(pathlib.Path(__file__).parent / "packages" / "python"))
-sys.path.append(
-    os.fspath(pathlib.Path(__file__).parent / "tests" / "python" / "common")
+sys.path.insert(0, os.fspath(pathlib.Path(__file__).parent / "packages" / "python"))
+sys.path.insert(
+    0, os.fspath(pathlib.Path(__file__).parent / "tests" / "python" / "common")
 )

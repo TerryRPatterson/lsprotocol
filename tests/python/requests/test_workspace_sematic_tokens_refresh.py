@@ -7,7 +7,7 @@ import uuid
 import hamcrest
 import jsonrpc
 import pytest
-from cattrs.errors import ClassValidationError
+from pydantic import ValidationError
 
 ID = str(uuid.uuid4())
 
@@ -49,5 +49,5 @@ def test_workspace_sematic_tokens_refresh_request_serialization(index):
     ],
 )
 def test_workspace_sematic_tokens_refresh_request_invalid(data):
-    with pytest.raises((ClassValidationError, KeyError)):
+    with pytest.raises((ValidationError, KeyError)):
         jsonrpc.from_json(data)

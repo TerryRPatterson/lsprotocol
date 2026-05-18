@@ -39,39 +39,18 @@ def generate_from_spec(spec: model.LSPModel, output_dir: str, test_dir: str) -> 
         (output_path / file_name).write_text(code[file_name], encoding="utf-8")
 
 
-def _generate_field_validator(
+def _generate_field_default(
     type_def: model.LSP_TYPE_SPEC, optional: bool = False
 ) -> str:
-    """Generates attrs.field validator for a given field base of type."""
+    """Generates pydantic Field default for a given field based on type."""
 
-    if type_def.kind == "base":
-        if type_def.name == "integer":
-            validator = "validators.integer_validator"
-        elif type_def.name == "uinteger":
-            validator = "validators.uinteger_validator"
-        elif type_def.name in ["string", "DocumentUri", "URI", "Uri"]:
-            validator = "attrs.validators.instance_of(str)"
-        elif type_def.name == "boolean":
-            validator = "attrs.validators.instance_of(bool)"
-        elif type_def.name == "decimal":
-            validator = "attrs.validators.instance_of(float)"
-        else:
-            validator = None
-    elif type_def.kind == "stringLiteral":
-        return f"attrs.field(validator=attrs.validators.in_(['{type_def.value}']), default='{type_def.value}')"
-    else:
-        validator = None
+    if type_def.kind == "stringLiteral":
+        return f"'{type_def.value}'"
 
     if optional:
-        if validator:
-            return f"attrs.field(validator=attrs.validators.optional({validator}), default=None)"
-        else:
-            return "attrs.field(default=None)"
+        return "None"
     else:
-        if validator:
-            return f"attrs.field(validator={validator})"
-        else:
-            return "attrs.field()"
+        return "..."
 
 
 def _to_class_name(lsp_method_name: str) -> str:
@@ -202,9 +181,8 @@ class TypesCodeGenerator:
         self._imports: List[str] = [
             "import enum",
             "import functools",
-            "from typing import Any, Dict, Mapping, Literal, Optional, Sequence, Tuple, Union",
-            "import attrs",
-            "from . import validators",
+            "from typing import Annotated, Any, Dict, Mapping, Literal, Optional, Sequence, Tuple, Union",
+            "from pydantic import BaseModel, ConfigDict, Field",
         ]
         self._keyword_classes: List[str] = []
         self._special_classes: List[str] = []
@@ -237,6 +215,26 @@ class TypesCodeGenerator:
         code_lines = (
             self._get_header()
             + self._get_imports()
+            + [
+                "",
+                "# LSP integer/uinteger constrained types",
+                "Integer = Annotated[int, Field(ge=-(2**31), le=2**31 - 1)]",
+                "Uinteger = Annotated[int, Field(ge=0, le=2**31 - 1)]",
+                "",
+                "",
+                "def _to_camel_case(name: str) -> str:",
+                '    """Convert snake_case to camelCase for JSON serialization."""',
+                '    new_name = name[:-1] if name.endswith("_") else name',
+                '    parts = new_name.split("_")',
+                '    return parts[0] + "".join(p.title() for p in parts[1:])',
+                "",
+                "",
+                "def _exclude_if_none(v: Any) -> bool:",
+                '    """Exclude field from serialization if value is None."""',
+                "    return v is None",
+                "",
+                "",
+            ]
             + self._get_meta_data(self._lsp_model)
             + self._get_types_code()
             + self._get_utility_code(self._lsp_model)
@@ -338,8 +336,10 @@ class TypesCodeGenerator:
                 return "float"
             elif type_def.name == "boolean":
                 return "bool"
-            elif type_def.name in ["integer", "uinteger"]:
-                return "int"
+            elif type_def.name == "integer":
+                return "Integer"
+            elif type_def.name == "uinteger":
+                return "Uinteger"
             elif type_def.name in ["string", "DocumentUri", "URI"]:
                 return "str"
             elif type_def.name == "null":
@@ -396,6 +396,8 @@ class TypesCodeGenerator:
                 f"{indent}if not isinstance(o, Position):",
                 f"{indent}{indent}return NotImplemented",
                 f"{indent}return (self.line, self.character) > (o.line, o.character)",
+                "def __hash__(self) -> int:",
+                f"{indent}return hash((self.line, self.character))",
                 "def __repr__(self) -> str:",
                 f"{indent}" + "return f'{self.line}:{self.character}'",
             ]
@@ -405,6 +407,8 @@ class TypesCodeGenerator:
                 f"{indent}if not isinstance(o, Range):",
                 f"{indent}{indent}return NotImplemented",
                 f"{indent}return (self.start == o.start) and (self.end == o.end)",
+                "def __hash__(self) -> int:",
+                f"{indent}return hash((self.start, self.end))",
                 "def __repr__(self) -> str:",
                 f"{indent}" + "return f'{self.start!r}-{self.end!r}'",
             ]
@@ -414,6 +418,8 @@ class TypesCodeGenerator:
                 f"{indent}if not isinstance(o, Location):",
                 f"{indent}{indent}return NotImplemented",
                 f"{indent}return (self.uri == o.uri) and (self.range == o.range)",
+                "def __hash__(self) -> int:",
+                f"{indent}return hash((self.uri, self.range))",
                 "def __repr__(self) -> str:",
                 f"{indent}" + "return f'{self.uri}:{self.range!r}'",
             ]
@@ -519,9 +525,6 @@ class TypesCodeGenerator:
             )
 
             doc = _get_indented_documentation(property_def.documentation, indent)
-            type_validator = _generate_field_validator(
-                property_def.type, property_def.optional
-            )
 
             type_name = self._generate_type_name(property_def.type)
             if property_def.optional:
@@ -530,7 +533,24 @@ class TypesCodeGenerator:
             # make sure that property name is not a python keyword and snake cased.
             name = _to_snake_case(property_def.name)
 
-            prop_lines = [f"{indent}{name}: {type_name} = {type_validator}"]
+            is_special = _is_special_field(property_def)
+            if property_def.optional and not is_special:
+                field_default = "Field(default=None, exclude_if=_exclude_if_none)"
+            else:
+                field_default = _generate_field_default(
+                    property_def.type, property_def.optional
+                )
+
+            if property_def.deprecated:
+                reason = repr(_sanitize_comment(property_def.deprecated))
+                if field_default.startswith("Field("):
+                    field_default = f"{field_default[:-1]}, deprecated={reason})"
+                else:
+                    field_default = (
+                        f"Field(default={field_default}, deprecated={reason})"
+                    )
+
+            prop_lines = [f"{indent}{name}: {type_name} = {field_default}"]
             prop_lines += [f'{indent}"""{doc}"""' if property_def.documentation else ""]
             prop_lines += _get_since(property_def, indent)
             prop_lines += [f"{indent}# Proposed" if property_def.proposed else ""]
@@ -552,8 +572,8 @@ class TypesCodeGenerator:
 
         # Code here should include class, its doc string, and any comments.
         code_lines = [
-            "@attrs.define",
-            f"class {literal_def.name}:",
+            f"class {literal_def.name}(BaseModel):",
+            f"{indent}model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)",
             f'{indent}"""{doc}"""' if literal_def.documentation else "",
         ]
         code_lines += _get_since(literal_def, indent)
@@ -599,7 +619,7 @@ class TypesCodeGenerator:
         if type_alias.name == "LSPAny":
             type_name = "Union[Any, None]"
         elif type_alias.name == "LSPObject":
-            type_name = None
+            type_name = "Dict[str, Any]"
         else:
             type_name = self._generate_type_name(type_alias.type)
         if type_alias.type.kind == "reference" and not self._has_type(
@@ -673,16 +693,26 @@ class TypesCodeGenerator:
         for d in definitions:
             self._add_structure(d, lsp_model)
 
-        indent = "" if struct_def.name == "LSPObject" else " " * 4
+        # LSPObject is a special case - emit as a type alias instead of a class
+        if struct_def.name == "LSPObject":
+            doc = _get_indented_documentation(struct_def.documentation)
+            code_lines = [
+                f"LSPObject = Dict[str, Any]",
+            ]
+            if doc:
+                code_lines.append(f'"""{doc}"""')
+            self._add_type_code("LSPObject", code_lines)
+            return
+
+        indent = " " * 4
         doc = _get_indented_documentation(struct_def.documentation, indent)
         class_name = struct_def.name
 
         class_lines = [
-            "" if class_name == "LSPObject" else "@attrs.define",
+            "",
             "@functools.total_ordering" if class_name == "Position" else "",
-            f"{class_name} = object"
-            if class_name == "LSPObject"
-            else f"class {class_name}:",
+            f"class {class_name}(BaseModel):",
+            f"{indent}model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)",
             f'{indent}"""{doc}"""' if struct_def.documentation else "",
         ]
         class_lines += _get_since(struct_def, indent)
@@ -693,8 +723,8 @@ class TypesCodeGenerator:
         # Remove unnecessary empty lines and add a single empty line
         code_lines = [code for code in class_lines if len(code) > 0] + [""]
 
-        # Inheriting from multiple classes can cause problems especially when using
-        # `attrs.define`.
+        # Inheriting from multiple classes can cause problems with pydantic
+        # BaseModel. Instead, we flatten all properties.
         properties = copy.deepcopy(struct_def.properties)
         extra_properties = []
         for d in definitions:
@@ -709,7 +739,7 @@ class TypesCodeGenerator:
         methods = self._get_additional_methods(class_name)
 
         # If the class has no properties then add `pass`
-        if len(properties) == 0 and not methods and class_name != "LSPObject":
+        if len(properties) == 0 and not methods:
             code_lines += [f"{indent}pass"]
 
         if methods:
@@ -741,8 +771,8 @@ class TypesCodeGenerator:
 
         indent = " " * 4
         code_lines = [
-            "@attrs.define",
-            f"class {class_name}:",
+            f"class {class_name}(BaseModel):",
+            f"{indent}model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)",
         ]
 
         properties = []
@@ -803,13 +833,13 @@ class TypesCodeGenerator:
         self._add_type_code(
             "ResponseError",
             [
-                "@attrs.define",
-                "class ResponseError:",
-                f"{indent}code: int = attrs.field(validator=validators.integer_validator)",
+                "class ResponseError(BaseModel):",
+                f"{indent}model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)",
+                f"{indent}code: Integer = ...",
                 f'{indent}"""A number indicating the error type that occurred."""',
-                f"{indent}message: str = attrs.field(validator=attrs.validators.instance_of(str))",
+                f"{indent}message: str = ...",
                 f'{indent}"""A string providing a short description of the error."""',
-                f"{indent}data:Optional[LSPAny] = attrs.field(default=None)",
+                f"{indent}data: Optional[LSPAny] = Field(default=None, exclude_if=_exclude_if_none)",
                 f'{indent}"""A primitive or structured value that contains additional information',
                 f'{indent}about the error. Can be omitted."""',
             ],
@@ -818,13 +848,13 @@ class TypesCodeGenerator:
         self._add_type_code(
             "ResponseErrorMessage",
             [
-                "@attrs.define",
-                "class ResponseErrorMessage:",
-                f"{indent}id:Optional[Union[int, str]] = attrs.field(default=None)",
+                "class ResponseErrorMessage(BaseModel):",
+                f"{indent}model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)",
+                f"{indent}id: Optional[Union[int, str]] = Field(default=None, exclude_if=_exclude_if_none)",
                 f'{indent}"""The request id where the error occurred."""',
-                f"{indent}error:Optional[ResponseError] = attrs.field(default=None)",
+                f"{indent}error: Optional[ResponseError] = None",
                 f'{indent}"""The error object in case a request fails."""',
-                f'{indent}jsonrpc: str = attrs.field(default="2.0")',
+                f'{indent}jsonrpc: str = "2.0"',
             ],
         )
 
@@ -858,10 +888,10 @@ class TypesCodeGenerator:
                     )
                 if not self._has_type(params_type):
                     raise ValueError(f"{params_class_name} type definition is missing.")
-                params_field = "attrs.field()"
+                params_field = "..."
             else:
                 params_type = "Optional[None]"
-                params_field = "attrs.field(default=None)"
+                params_field = "Field(default=None, exclude_if=_exclude_if_none)"
 
             result_type = None
             result_class_name = f"{class_name_part}Result"
@@ -887,23 +917,23 @@ class TypesCodeGenerator:
                         )
                     )
 
-                result_field = "attrs.field(default=None)"
+                result_field = "None"
             else:
                 result_type = "Optional[None]"
-                result_field = "attrs.field(default=None)"
+                result_field = "None"
 
             self._add_type_code(
                 class_name,
                 [
-                    "@attrs.define",
-                    f"class {class_name}:",
+                    f"class {class_name}(BaseModel):",
+                    f"{indent}model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)",
                     f'{indent}"""{doc}"""' if request.documentation else "",
-                    f"{indent}id:Union[int, str] = attrs.field()",
+                    f"{indent}id: Union[int, str] = ...",
                     f'{indent}"""The request id."""',
-                    f"{indent}params: {params_type} ={params_field}",
+                    f"{indent}params: {params_type} = {params_field}",
                     f'{indent}method: Literal["{request.method}"] = "{request.method}"',
                     f'{indent}"""The method to be invoked."""',
-                    f'{indent}jsonrpc: str = attrs.field(default="2.0")',
+                    f'{indent}jsonrpc: str = "2.0"',
                 ],
             )
             self._add_special(class_name, ["method", "jsonrpc"])
@@ -912,12 +942,12 @@ class TypesCodeGenerator:
             self._add_type_code(
                 response_class_name,
                 [
-                    "@attrs.define",
-                    f"class {response_class_name}:",
-                    f"{indent}id:Optional[Union[int, str]] = attrs.field()",
+                    f"class {response_class_name}(BaseModel):",
+                    f"{indent}model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)",
+                    f"{indent}id: Optional[Union[int, str]] = ...",
                     f'{indent}"""The request id."""',
                     f"{indent}result: {result_type} = {result_field}",
-                    f'{indent}jsonrpc: str = attrs.field(default="2.0")',
+                    f'{indent}jsonrpc: str = "2.0"',
                 ],
             )
             self._add_special(response_class_name, ["result", "jsonrpc"])
@@ -938,24 +968,21 @@ class TypesCodeGenerator:
                 )
                 if not self._has_type(params_type):
                     raise ValueError(f"{class_name}Params type definition is missing.")
-                params_field = "attrs.field()"
+                params_field = "..."
             else:
                 params_type = "Optional[None]"
-                params_field = "attrs.field(default=None)"
+                params_field = "Field(default=None, exclude_if=_exclude_if_none)"
 
             self._add_type_code(
                 class_name,
                 [
-                    "@attrs.define",
-                    f"class {class_name}:",
+                    f"class {class_name}(BaseModel):",
+                    f"{indent}model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)",
                     f'{indent}"""{doc}"""' if notification.documentation else "",
                     f"{indent}params: {params_type} = {params_field}",
-                    f'{indent}method: Literal["{notification.method}"] = attrs.field(',
-                    f'validator=attrs.validators.in_(["{notification.method}"]),',
-                    f'default="{notification.method}",',
-                    ")",
+                    f'{indent}method: Literal["{notification.method}"] = "{notification.method}"',
                     f'{indent}"""The method to be invoked."""',
-                    f'{indent}jsonrpc: str = attrs.field(default="2.0")',
+                    f'{indent}jsonrpc: str = "2.0"',
                 ],
             )
             self._add_special(class_name, ["method", "jsonrpc"])

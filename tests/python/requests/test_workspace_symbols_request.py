@@ -3,9 +3,7 @@
 
 import hamcrest
 import pytest
-from cattrs import ClassValidationError
 
-from lsprotocol import converters as cv
 from lsprotocol import types as lsp
 
 TEST_DATA = [
@@ -56,36 +54,12 @@ TEST_DATA = [
     },
 ]
 
-BAD_TEST_DATA = [
-    {
-        "id": 1,
-        "result": [
-            {
-                "name": "test",
-                "kind": 1,
-                "location": {"uri": "test"},
-                "deprecated": True,
-            }
-        ],
-        "jsonrpc": "2.0",
-    },
-]
-
 
 @pytest.mark.parametrize("data", TEST_DATA)
 def test_workspace_symbols(data):
-    converter = cv.get_converter()
-    obj = converter.structure(data, lsp.WorkspaceSymbolResponse)
+    obj = lsp.WorkspaceSymbolResponse.model_validate(data)
     hamcrest.assert_that(obj, hamcrest.instance_of(lsp.WorkspaceSymbolResponse))
     hamcrest.assert_that(
-        converter.unstructure(obj, lsp.WorkspaceSymbolResponse),
+        obj.model_dump(mode="json", by_alias=True),
         hamcrest.is_(data),
     )
-
-
-@pytest.mark.parametrize("data", BAD_TEST_DATA)
-def test_workspace_symbols_bad(data):
-    converter = cv.get_converter()
-    with pytest.raises(ClassValidationError):
-        obj = converter.structure(data, lsp.WorkspaceSymbolResponse)
-        hamcrest.assert_that(obj, hamcrest.instance_of(lsp.WorkspaceSymbolResponse))

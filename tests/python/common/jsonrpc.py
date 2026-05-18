@@ -3,39 +3,19 @@
 
 import json
 
-from lsprotocol import converters, types
+from lsprotocol import types
 
 
 def to_json(
     obj: types.MESSAGE_TYPES,
     method: str = None,
-    converter=None,
 ) -> str:
-    """Converts a given LSP message object to JSON string using the provided
-    converter."""
-    if not converter:
-        converter = converters.get_converter()
-
-    if method is None:
-        method = obj.method if hasattr(obj, "method") else None
-
-    if hasattr(obj, "result"):
-        if method is None:
-            raise ValueError("`method` must not be None for response type objects.")
-        obj_type = types.METHOD_TO_TYPES[method][1]
-    elif hasattr(obj, "error"):
-        obj_type = types.ResponseErrorMessage
-    else:
-        obj_type = types.METHOD_TO_TYPES[method][0]
-    return json.dumps(converter.unstructure(obj, unstructure_as=obj_type))
+    """Converts a given LSP message object to JSON string."""
+    return json.dumps(obj.model_dump(mode="json", by_alias=True))
 
 
-def from_json(json_str: str, method: str = None, converter=None) -> types.MESSAGE_TYPES:
-    """Parses and given JSON string and returns LSP message object using the provided
-    converter."""
-    if not converter:
-        converter = converters.get_converter()
-
+def from_json(json_str: str, method: str = None) -> types.MESSAGE_TYPES:
+    """Parses a given JSON string and returns an LSP message object."""
     obj = json.loads(json_str)
 
     if method is None:
@@ -49,4 +29,4 @@ def from_json(json_str: str, method: str = None, converter=None) -> types.MESSAG
         obj_type = types.ResponseErrorMessage
     else:
         obj_type = types.METHOD_TO_TYPES[method][0]
-    return converter.structure(obj, obj_type)
+    return obj_type.model_validate(obj)

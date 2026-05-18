@@ -9,9 +9,35 @@
 
 import enum
 import functools
-from typing import Any, Dict, Mapping, Literal, Optional, Sequence, Tuple, Union
-import attrs
-from . import validators
+from typing import (
+    Annotated,
+    Any,
+    Dict,
+    Mapping,
+    Literal,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
+from pydantic import BaseModel, ConfigDict, Field
+
+# LSP integer/uinteger constrained types
+Integer = Annotated[int, Field(ge=-(2**31), le=2**31 - 1)]
+Uinteger = Annotated[int, Field(ge=0, le=2**31 - 1)]
+
+
+def _to_camel_case(name: str) -> str:
+    """Convert snake_case to camelCase for JSON serialization."""
+    new_name = name[:-1] if name.endswith("_") else name
+    parts = new_name.split("_")
+    return parts[0] + "".join(p.title() for p in parts[1:])
+
+
+def _exclude_if_none(v: Any) -> bool:
+    """Exclude field from serialization if value is None."""
+    return v is None
+
 
 __lsp_version__ = "3.17.0"
 
@@ -798,12 +824,10 @@ class TokenFormat(str, enum.Enum):
     Relative = "relative"
 
 
-class LSPObject:
-    """LSP object definition.
-    @since 3.17.0"""
-
-    # Since: 3.17.0
-    pass
+LSPObject = Dict[str, Any]
+"""LSP object definition.
+@since 3.17.0"""
+# Since: 3.17.0
 
 
 Definition = Union["Location", Sequence["Location"]]
@@ -892,7 +916,7 @@ The use of a string as a document filter is deprecated @since 3.16.0."""
 # Since: 3.16.0.
 
 
-ProgressToken = Union[int, str]
+ProgressToken = Union[Integer, str]
 
 
 ChangeAnnotationIdentifier = str
@@ -999,338 +1023,349 @@ Pattern = str
 RegularExpressionEngineKind = str
 
 
-@attrs.define
-class TextDocumentPositionParams:
+class TextDocumentPositionParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A parameter literal used in requests to pass a text document and a position inside that
     document."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
 
-@attrs.define
-class WorkDoneProgressParams:
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+class WorkDoneProgressParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class PartialResultParams:
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+class PartialResultParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class ImplementationParams:
-    text_document: "TextDocumentIdentifier" = attrs.field()
+class ImplementationParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class Location:
+class Location(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents a location inside a resource, such as a line
     inside a text file."""
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
 
     def __eq__(self, o: object) -> bool:
         if not isinstance(o, Location):
             return NotImplemented
         return (self.uri == o.uri) and (self.range == o.range)
 
+    def __hash__(self) -> int:
+        return hash((self.uri, self.range))
+
     def __repr__(self) -> str:
         return f"{self.uri}:{self.range!r}"
 
 
-@attrs.define
-class TextDocumentRegistrationOptions:
+class TextDocumentRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """General text document registration options."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
 
-@attrs.define
-class WorkDoneProgressOptions:
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class WorkDoneProgressOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class ImplementationOptions:
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class ImplementationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class StaticRegistrationOptions:
+class StaticRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Static registration options to be returned in the initialize
     request."""
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class ImplementationRegistrationOptions:
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+class ImplementationRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class TypeDefinitionParams:
-    text_document: "TextDocumentIdentifier" = attrs.field()
+class TypeDefinitionParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class TypeDefinitionOptions:
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class TypeDefinitionOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class TypeDefinitionRegistrationOptions:
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+class TypeDefinitionRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class WorkspaceFolder:
+class WorkspaceFolder(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A workspace folder inside a client."""
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The associated URI for this workspace folder."""
 
-    name: str = attrs.field(validator=attrs.validators.instance_of(str))
+    name: str = ...
     """The name of the workspace folder. Used to refer to this
     workspace folder in the user interface."""
 
 
-@attrs.define
-class DidChangeWorkspaceFoldersParams:
+class DidChangeWorkspaceFoldersParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters of a `workspace/didChangeWorkspaceFolders` notification."""
 
-    event: "WorkspaceFoldersChangeEvent" = attrs.field()
+    event: "WorkspaceFoldersChangeEvent" = ...
     """The actual workspace folder change event."""
 
 
-@attrs.define
-class ConfigurationParams:
+class ConfigurationParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters of a configuration request."""
 
-    items: Sequence["ConfigurationItem"] = attrs.field()
+    items: Sequence["ConfigurationItem"] = ...
 
 
-@attrs.define
-class DocumentColorParams:
+class DocumentColorParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Parameters for a {@link DocumentColorRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class ColorInformation:
+class ColorInformation(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents a color range from a document."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The range in the document where this color appears."""
 
-    color: "Color" = attrs.field()
+    color: "Color" = ...
     """The actual color value for this color range."""
 
 
-@attrs.define
-class DocumentColorOptions:
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class DocumentColorOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DocumentColorRegistrationOptions:
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+class DocumentColorRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class ColorPresentationParams:
+class ColorPresentationParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Parameters for a {@link ColorPresentationRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    color: "Color" = attrs.field()
+    color: "Color" = ...
     """The color to request presentations for."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The range where the color would be inserted. Serves as a context."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class ColorPresentation:
-    label: str = attrs.field(validator=attrs.validators.instance_of(str))
+class ColorPresentation(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    label: str = ...
     """The label of this color presentation. It will be shown on the color
     picker header. By default this is also the text that is inserted when selecting
     this color presentation."""
 
-    text_edit: Optional["TextEdit"] = attrs.field(default=None)
+    text_edit: Optional["TextEdit"] = Field(default=None, exclude_if=_exclude_if_none)
     """An {@link TextEdit edit} which is applied to a document when selecting
     this presentation for the color.  When `falsy` the {@link ColorPresentation.label label}
     is used."""
 
-    additional_text_edits: Optional[Sequence["TextEdit"]] = attrs.field(default=None)
+    additional_text_edits: Optional[Sequence["TextEdit"]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional array of additional {@link TextEdit text edits} that are applied when
     selecting this color presentation. Edits must not overlap with the main {@link ColorPresentation.textEdit edit} nor with themselves."""
 
 
-@attrs.define
-class FoldingRangeParams:
+class FoldingRangeParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Parameters for a {@link FoldingRangeRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class FoldingRange:
+class FoldingRange(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents a folding range. To be valid, start and end line must be bigger than zero and smaller
     than the number of lines in the document. Clients are free to ignore invalid ranges."""
 
-    start_line: int = attrs.field(validator=validators.uinteger_validator)
+    start_line: Uinteger = ...
     """The zero-based start line of the range to fold. The folded area starts after the line's last character.
     To be valid, the end must be zero or larger and smaller than the number of lines in the document."""
 
-    end_line: int = attrs.field(validator=validators.uinteger_validator)
+    end_line: Uinteger = ...
     """The zero-based end line of the range to fold. The folded area ends with the line's last character.
     To be valid, the end must be zero or larger and smaller than the number of lines in the document."""
 
-    start_character: Optional[int] = attrs.field(
-        validator=attrs.validators.optional(validators.uinteger_validator), default=None
+    start_character: Optional[Uinteger] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The zero-based character offset from where the folded range starts. If not defined, defaults to the length of the start line."""
 
-    end_character: Optional[int] = attrs.field(
-        validator=attrs.validators.optional(validators.uinteger_validator), default=None
-    )
+    end_character: Optional[Uinteger] = Field(default=None, exclude_if=_exclude_if_none)
     """The zero-based character offset before the folded range ends. If not defined, defaults to the length of the end line."""
 
-    kind: Optional[Union[FoldingRangeKind, str]] = attrs.field(default=None)
+    kind: Optional[Union[FoldingRangeKind, str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Describes the kind of the folding range such as 'comment' or 'region'. The kind
     is used to categorize folding ranges and used by commands like 'Fold all comments'.
     See {@link FoldingRangeKind} for an enumeration of standardized kinds."""
 
-    collapsed_text: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    collapsed_text: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The text that the client should show when the specified range is
     collapsed. If not defined or not supported by the client, a default
     will be chosen by the client.
@@ -1339,628 +1374,601 @@ class FoldingRange:
     # Since: 3.17.0
 
 
-@attrs.define
-class FoldingRangeOptions:
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class FoldingRangeOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class FoldingRangeRegistrationOptions:
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+class FoldingRangeRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class DeclarationParams:
-    text_document: "TextDocumentIdentifier" = attrs.field()
+class DeclarationParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class DeclarationOptions:
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class DeclarationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DeclarationRegistrationOptions:
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class DeclarationRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class SelectionRangeParams:
+class SelectionRangeParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A parameter literal used in selection range requests."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    positions: Sequence["Position"] = attrs.field()
+    positions: Sequence["Position"] = ...
     """The positions inside the text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class SelectionRange:
+class SelectionRange(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A selection range represents a part of a selection hierarchy. A selection range
     may have a parent selection range that contains it."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The {@link Range range} of this selection range."""
 
-    parent: Optional["SelectionRange"] = attrs.field(default=None)
+    parent: Optional["SelectionRange"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The parent selection range containing this range. Therefore `parent.range` must contain `this.range`."""
 
 
-@attrs.define
-class SelectionRangeOptions:
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class SelectionRangeOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class SelectionRangeRegistrationOptions:
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class SelectionRangeRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class WorkDoneProgressCreateParams:
-    token: ProgressToken = attrs.field()
+class WorkDoneProgressCreateParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    token: ProgressToken = ...
     """The token to be used to report progress."""
 
 
-@attrs.define
-class WorkDoneProgressCancelParams:
-    token: ProgressToken = attrs.field()
+class WorkDoneProgressCancelParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    token: ProgressToken = ...
     """The token to be used to report progress."""
 
 
-@attrs.define
-class CallHierarchyPrepareParams:
+class CallHierarchyPrepareParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameter of a `textDocument/prepareCallHierarchy` request.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class CallHierarchyItem:
+class CallHierarchyItem(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents programming constructs like functions or constructors in the context
     of call hierarchy.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    name: str = attrs.field(validator=attrs.validators.instance_of(str))
+    name: str = ...
     """The name of this item."""
 
-    kind: SymbolKind = attrs.field()
+    kind: SymbolKind = ...
     """The kind of this item."""
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The resource identifier of this item."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The range enclosing this symbol not including leading/trailing whitespace but everything else, e.g. comments and code."""
 
-    selection_range: "Range" = attrs.field()
+    selection_range: "Range" = ...
     """The range that should be selected and revealed when this symbol is being picked, e.g. the name of a function.
     Must be contained by the {@link CallHierarchyItem.range `range`}."""
 
-    tags: Optional[Sequence[SymbolTag]] = attrs.field(default=None)
+    tags: Optional[Sequence[SymbolTag]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Tags for this item."""
 
-    detail: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    detail: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """More detail for this item, e.g. the signature of a function."""
 
-    data: Optional[LSPAny] = attrs.field(default=None)
+    data: Optional[LSPAny] = Field(default=None, exclude_if=_exclude_if_none)
     """A data entry field that is preserved between a call hierarchy prepare and
     incoming calls or outgoing calls requests."""
 
 
-@attrs.define
-class CallHierarchyOptions:
+class CallHierarchyOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Call hierarchy options used during static registration.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class CallHierarchyRegistrationOptions:
+class CallHierarchyRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Call hierarchy options used during static or dynamic registration.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class CallHierarchyIncomingCallsParams:
+class CallHierarchyIncomingCallsParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameter of a `callHierarchy/incomingCalls` request.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    item: CallHierarchyItem = attrs.field()
+    item: CallHierarchyItem = ...
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class CallHierarchyIncomingCall:
+class CallHierarchyIncomingCall(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents an incoming call, e.g. a caller of a method or constructor.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    from_: CallHierarchyItem = attrs.field()
+    from_: CallHierarchyItem = ...
     """The item that makes the call."""
 
-    from_ranges: Sequence["Range"] = attrs.field()
+    from_ranges: Sequence["Range"] = ...
     """The ranges at which the calls appear. This is relative to the caller
     denoted by {@link CallHierarchyIncomingCall.from `this.from`}."""
 
 
-@attrs.define
-class CallHierarchyOutgoingCallsParams:
+class CallHierarchyOutgoingCallsParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameter of a `callHierarchy/outgoingCalls` request.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    item: CallHierarchyItem = attrs.field()
+    item: CallHierarchyItem = ...
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class CallHierarchyOutgoingCall:
+class CallHierarchyOutgoingCall(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents an outgoing call, e.g. calling a getter from a method or a method from a constructor etc.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    to: CallHierarchyItem = attrs.field()
+    to: CallHierarchyItem = ...
     """The item that is called."""
 
-    from_ranges: Sequence["Range"] = attrs.field()
+    from_ranges: Sequence["Range"] = ...
     """The range at which this item is called. This is the range relative to the caller, e.g the item
     passed to {@link CallHierarchyItemProvider.provideCallHierarchyOutgoingCalls `provideCallHierarchyOutgoingCalls`}
     and not {@link CallHierarchyOutgoingCall.to `this.to`}."""
 
 
-@attrs.define
-class SemanticTokensParams:
+class SemanticTokensParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class SemanticTokens:
+class SemanticTokens(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    data: Sequence[int] = attrs.field()
+    data: Sequence[Uinteger] = ...
     """The actual tokens."""
 
-    result_id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    result_id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional result id. If provided and clients support delta updating
     the client will include the result id in the next semantic token request.
     A server can then instead of computing all semantic tokens again simply
     send a delta."""
 
 
-@attrs.define
-class SemanticTokensPartialResult:
+class SemanticTokensPartialResult(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    data: Sequence[int] = attrs.field()
+    data: Sequence[Uinteger] = ...
 
 
-@attrs.define
-class SemanticTokensOptions:
+class SemanticTokensOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    legend: "SemanticTokensLegend" = attrs.field()
+    legend: "SemanticTokensLegend" = ...
     """The legend used by the server"""
 
-    range: Optional[Union[bool, Any]] = attrs.field(default=None)
+    range: Optional[Union[bool, Any]] = Field(default=None, exclude_if=_exclude_if_none)
     """Server supports providing semantic tokens for a specific range
     of a document."""
 
-    full: Optional[Union[bool, "SemanticTokensFullDelta"]] = attrs.field(default=None)
+    full: Optional[Union[bool, "SemanticTokensFullDelta"]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Server supports providing semantic tokens for a full document."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class SemanticTokensRegistrationOptions:
+class SemanticTokensRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    legend: "SemanticTokensLegend" = attrs.field()
+    legend: "SemanticTokensLegend" = ...
     """The legend used by the server"""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    range: Optional[Union[bool, Any]] = attrs.field(default=None)
+    range: Optional[Union[bool, Any]] = Field(default=None, exclude_if=_exclude_if_none)
     """Server supports providing semantic tokens for a specific range
     of a document."""
 
-    full: Optional[Union[bool, "SemanticTokensFullDelta"]] = attrs.field(default=None)
+    full: Optional[Union[bool, "SemanticTokensFullDelta"]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Server supports providing semantic tokens for a full document."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class SemanticTokensDeltaParams:
+class SemanticTokensDeltaParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    previous_result_id: str = attrs.field(validator=attrs.validators.instance_of(str))
+    previous_result_id: str = ...
     """The result id of a previous response. The result Id can either point to a full response
     or a delta response depending on what was received last."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class SemanticTokensDelta:
+class SemanticTokensDelta(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    edits: Sequence["SemanticTokensEdit"] = attrs.field()
+    edits: Sequence["SemanticTokensEdit"] = ...
     """The semantic token edits to transform a previous result into a new result."""
 
-    result_id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    result_id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
 
 
-@attrs.define
-class SemanticTokensDeltaPartialResult:
+class SemanticTokensDeltaPartialResult(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    edits: Sequence["SemanticTokensEdit"] = attrs.field()
+    edits: Sequence["SemanticTokensEdit"] = ...
 
 
-@attrs.define
-class SemanticTokensRangeParams:
+class SemanticTokensRangeParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The range the semantic tokens are requested for."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class ShowDocumentParams:
+class ShowDocumentParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Params to show a resource in the UI.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The uri to show."""
 
-    external: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    external: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Indicates to show the resource in an external program.
     To show, for example, `https://code.visualstudio.com/`
     in the default WEB browser set `external` to `true`."""
 
-    take_focus: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    take_focus: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional property to indicate whether the editor
     showing the document should take focus or not.
     Clients might ignore this property if an external
     program is started."""
 
-    selection: Optional["Range"] = attrs.field(default=None)
+    selection: Optional["Range"] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional selection range if the document is a text
     document. Clients might ignore the property if an
     external program is started or the file is not a text
     file."""
 
 
-@attrs.define
-class ShowDocumentResult:
+class ShowDocumentResult(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The result of a showDocument request.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    success: bool = attrs.field(validator=attrs.validators.instance_of(bool))
+    success: bool = ...
     """A boolean indicating if the show was successful."""
 
 
-@attrs.define
-class LinkedEditingRangeParams:
-    text_document: "TextDocumentIdentifier" = attrs.field()
+class LinkedEditingRangeParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class LinkedEditingRanges:
+class LinkedEditingRanges(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The result of a linked editing range request.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    ranges: Sequence["Range"] = attrs.field()
+    ranges: Sequence["Range"] = ...
     """A list of ranges that can be edited together. The ranges must have
     identical length and contain identical text content. The ranges cannot overlap."""
 
-    word_pattern: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    word_pattern: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional word pattern (regular expression) that describes valid contents for
     the given ranges. If no pattern is provided, the client configuration's word
     pattern will be used."""
 
 
-@attrs.define
-class LinkedEditingRangeOptions:
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class LinkedEditingRangeOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class LinkedEditingRangeRegistrationOptions:
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+class LinkedEditingRangeRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class CreateFilesParams:
+class CreateFilesParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters sent in notifications/requests for user-initiated creation of
     files.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    files: Sequence["FileCreate"] = attrs.field()
+    files: Sequence["FileCreate"] = ...
     """An array of all files/folders created in this operation."""
 
 
-@attrs.define
-class WorkspaceEdit:
+class WorkspaceEdit(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A workspace edit represents changes to many resources managed in the workspace. The edit
     should either provide `changes` or `documentChanges`. If documentChanges are present
     they are preferred over `changes` if the client can handle versioned document edits.
-
+    
     Since version 3.13.0 a workspace edit can contain resource operations as well. If resource
     operations are present clients need to execute the operations in the order in which they
     are provided. So a workspace edit for example can consist of the following two changes:
     (1) a create file a.txt and (2) a text document edit which insert text into file a.txt.
-
+    
     An invalid sequence (e.g. (1) delete file a.txt and (2) insert text into file a.txt) will
     cause failure of the operation. How the client recovers from the failure is described by
     the client capability: `workspace.workspaceEdit.failureHandling`"""
 
-    changes: Optional[Mapping[str, Sequence["TextEdit"]]] = attrs.field(default=None)
+    changes: Optional[Mapping[str, Sequence["TextEdit"]]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Holds changes to existing resources."""
 
     document_changes: Optional[
         Sequence[Union["TextDocumentEdit", "CreateFile", "RenameFile", "DeleteFile"]]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """Depending on the client capability `workspace.workspaceEdit.resourceOperations` document changes
     are either an array of `TextDocumentEdit`s to express changes to n different text documents
     where each text document edit addresses a specific version of a text document. Or it can contain
@@ -1974,7 +1982,7 @@ class WorkspaceEdit:
 
     change_annotations: Optional[
         Mapping[ChangeAnnotationIdentifier, "ChangeAnnotation"]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """A map of change annotations that can be referenced in `AnnotatedTextEdit`s or create, rename and
     delete file / folder operations.
     
@@ -1984,709 +1992,636 @@ class WorkspaceEdit:
     # Since: 3.16.0
 
 
-@attrs.define
-class FileOperationRegistrationOptions:
+class FileOperationRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The options to register for file operations.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    filters: Sequence["FileOperationFilter"] = attrs.field()
+    filters: Sequence["FileOperationFilter"] = ...
     """The actual filters."""
 
 
-@attrs.define
-class RenameFilesParams:
+class RenameFilesParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters sent in notifications/requests for user-initiated renames of
     files.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    files: Sequence["FileRename"] = attrs.field()
+    files: Sequence["FileRename"] = ...
     """An array of all files/folders renamed in this operation. When a folder is renamed, only
     the folder will be included, and not its children."""
 
 
-@attrs.define
-class DeleteFilesParams:
+class DeleteFilesParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters sent in notifications/requests for user-initiated deletes of
     files.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    files: Sequence["FileDelete"] = attrs.field()
+    files: Sequence["FileDelete"] = ...
     """An array of all files/folders deleted in this operation."""
 
 
-@attrs.define
-class MonikerParams:
-    text_document: "TextDocumentIdentifier" = attrs.field()
+class MonikerParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class Moniker:
+class Moniker(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Moniker definition to match LSIF 0.5 moniker definition.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    scheme: str = attrs.field(validator=attrs.validators.instance_of(str))
+    scheme: str = ...
     """The scheme of the moniker. For example tsc or .Net"""
 
-    identifier: str = attrs.field(validator=attrs.validators.instance_of(str))
+    identifier: str = ...
     """The identifier of the moniker. The value is opaque in LSIF however
     schema owners are allowed to define the structure if they want."""
 
-    unique: UniquenessLevel = attrs.field()
+    unique: UniquenessLevel = ...
     """The scope in which the moniker is unique"""
 
-    kind: Optional[MonikerKind] = attrs.field(default=None)
+    kind: Optional[MonikerKind] = Field(default=None, exclude_if=_exclude_if_none)
     """The moniker kind if known."""
 
 
-@attrs.define
-class MonikerOptions:
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class MonikerOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class MonikerRegistrationOptions:
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+class MonikerRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class TypeHierarchyPrepareParams:
+class TypeHierarchyPrepareParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameter of a `textDocument/prepareTypeHierarchy` request.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class TypeHierarchyItem:
+class TypeHierarchyItem(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.17.0"""
-
     # Since: 3.17.0
 
-    name: str = attrs.field(validator=attrs.validators.instance_of(str))
+    name: str = ...
     """The name of this item."""
 
-    kind: SymbolKind = attrs.field()
+    kind: SymbolKind = ...
     """The kind of this item."""
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The resource identifier of this item."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The range enclosing this symbol not including leading/trailing whitespace
     but everything else, e.g. comments and code."""
 
-    selection_range: "Range" = attrs.field()
+    selection_range: "Range" = ...
     """The range that should be selected and revealed when this symbol is being
     picked, e.g. the name of a function. Must be contained by the
     {@link TypeHierarchyItem.range `range`}."""
 
-    tags: Optional[Sequence[SymbolTag]] = attrs.field(default=None)
+    tags: Optional[Sequence[SymbolTag]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Tags for this item."""
 
-    detail: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    detail: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """More detail for this item, e.g. the signature of a function."""
 
-    data: Optional[LSPAny] = attrs.field(default=None)
+    data: Optional[LSPAny] = Field(default=None, exclude_if=_exclude_if_none)
     """A data entry field that is preserved between a type hierarchy prepare and
     supertypes or subtypes requests. It could also be used to identify the
     type hierarchy in the server, helping improve the performance on
     resolving supertypes and subtypes."""
 
 
-@attrs.define
-class TypeHierarchyOptions:
+class TypeHierarchyOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Type hierarchy options used during static registration.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class TypeHierarchyRegistrationOptions:
+class TypeHierarchyRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Type hierarchy options used during static or dynamic registration.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class TypeHierarchySupertypesParams:
+class TypeHierarchySupertypesParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameter of a `typeHierarchy/supertypes` request.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    item: TypeHierarchyItem = attrs.field()
+    item: TypeHierarchyItem = ...
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class TypeHierarchySubtypesParams:
+class TypeHierarchySubtypesParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameter of a `typeHierarchy/subtypes` request.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    item: TypeHierarchyItem = attrs.field()
+    item: TypeHierarchyItem = ...
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class InlineValueParams:
+class InlineValueParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A parameter literal used in inline value requests.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The document range for which inline values should be computed."""
 
-    context: "InlineValueContext" = attrs.field()
+    context: "InlineValueContext" = ...
     """Additional information about the context in which inline values were
     requested."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class InlineValueOptions:
+class InlineValueOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Inline value options used during static registration.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class InlineValueRegistrationOptions:
+class InlineValueRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Inline value options used during static or dynamic registration.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class InlayHintParams:
+class InlayHintParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A parameter literal used in inlay hint requests.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The document range for which inlay hints should be computed."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class InlayHint:
+class InlayHint(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Inlay hint information.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position of this hint.
     
     If multiple hints have the same position, they will be shown in the order
     they appear in the response."""
 
-    label: Union[str, Sequence["InlayHintLabelPart"]] = attrs.field()
+    label: Union[str, Sequence["InlayHintLabelPart"]] = ...
     """The label of this hint. A human readable string or an array of
     InlayHintLabelPart label parts.
     
     *Note* that neither the string nor the label part can be empty."""
 
-    kind: Optional[InlayHintKind] = attrs.field(default=None)
+    kind: Optional[InlayHintKind] = Field(default=None, exclude_if=_exclude_if_none)
     """The kind of this hint. Can be omitted in which case the client
     should fall back to a reasonable default."""
 
-    text_edits: Optional[Sequence["TextEdit"]] = attrs.field(default=None)
+    text_edits: Optional[Sequence["TextEdit"]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Optional text edits that are performed when accepting this inlay hint.
     
     *Note* that edits are expected to change the document so that the inlay
     hint (or its nearest variant) is now part of the document and the inlay
     hint itself is now obsolete."""
 
-    tooltip: Optional[Union[str, "MarkupContent"]] = attrs.field(default=None)
+    tooltip: Optional[Union[str, "MarkupContent"]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The tooltip text when you hover over this item."""
 
-    padding_left: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    padding_left: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Render padding before the hint.
     
     Note: Padding should use the editor's background color, not the
     background color of the hint itself. That means padding can be used
     to visually align/separate an inlay hint."""
 
-    padding_right: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    padding_right: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Render padding after the hint.
     
     Note: Padding should use the editor's background color, not the
     background color of the hint itself. That means padding can be used
     to visually align/separate an inlay hint."""
 
-    data: Optional[LSPAny] = attrs.field(default=None)
+    data: Optional[LSPAny] = Field(default=None, exclude_if=_exclude_if_none)
     """A data entry field that is preserved on an inlay hint between
     a `textDocument/inlayHint` and a `inlayHint/resolve` request."""
 
 
-@attrs.define
-class InlayHintOptions:
+class InlayHintOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Inlay hint options used during static registration.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    resolve_provider: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    resolve_provider: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides support to resolve additional
     information for an inlay hint item."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class InlayHintRegistrationOptions:
+class InlayHintRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Inlay hint options used during static or dynamic registration.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    resolve_provider: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    resolve_provider: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides support to resolve additional
     information for an inlay hint item."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class DocumentDiagnosticParams:
+class DocumentDiagnosticParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Parameters of the document diagnostic request.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    identifier: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    identifier: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The additional identifier  provided during registration."""
 
-    previous_result_id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    previous_result_id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The result id of a previous response if provided."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class DocumentDiagnosticReportPartialResult:
+class DocumentDiagnosticReportPartialResult(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A partial result for a document diagnostic report.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
     related_documents: Mapping[
         str, Union["FullDocumentDiagnosticReport", "UnchangedDocumentDiagnosticReport"]
-    ] = attrs.field()
+    ] = ...
 
 
-@attrs.define
-class DiagnosticServerCancellationData:
+class DiagnosticServerCancellationData(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Cancellation data returned from a diagnostic request.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    retrigger_request: bool = attrs.field(validator=attrs.validators.instance_of(bool))
+    retrigger_request: bool = ...
 
 
-@attrs.define
-class DiagnosticOptions:
+class DiagnosticOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Diagnostic options.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    inter_file_dependencies: bool = attrs.field(
-        validator=attrs.validators.instance_of(bool)
-    )
+    inter_file_dependencies: bool = ...
     """Whether the language has inter file dependencies meaning that
     editing code in one file can result in a different diagnostic
     set in another file. Inter file dependencies are common for
     most programming languages and typically uncommon for linters."""
 
-    workspace_diagnostics: bool = attrs.field(
-        validator=attrs.validators.instance_of(bool)
-    )
+    workspace_diagnostics: bool = ...
     """The server provides support for workspace diagnostics as well."""
 
-    identifier: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    identifier: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional identifier under which the diagnostics are
     managed by the client."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DiagnosticRegistrationOptions:
+class DiagnosticRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Diagnostic registration options.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    inter_file_dependencies: bool = attrs.field(
-        validator=attrs.validators.instance_of(bool)
-    )
+    inter_file_dependencies: bool = ...
     """Whether the language has inter file dependencies meaning that
     editing code in one file can result in a different diagnostic
     set in another file. Inter file dependencies are common for
     most programming languages and typically uncommon for linters."""
 
-    workspace_diagnostics: bool = attrs.field(
-        validator=attrs.validators.instance_of(bool)
-    )
+    workspace_diagnostics: bool = ...
     """The server provides support for workspace diagnostics as well."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    identifier: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    identifier: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional identifier under which the diagnostics are
     managed by the client."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class WorkspaceDiagnosticParams:
+class WorkspaceDiagnosticParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Parameters of the workspace diagnostic request.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    previous_result_ids: Sequence["PreviousResultId"] = attrs.field()
+    previous_result_ids: Sequence["PreviousResultId"] = ...
     """The currently known diagnostic reports with their
     previous result ids."""
 
-    identifier: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    identifier: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The additional identifier provided during registration."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class WorkspaceDiagnosticReport:
+class WorkspaceDiagnosticReport(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A workspace diagnostic report.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    items: Sequence[WorkspaceDocumentDiagnosticReport] = attrs.field()
+    items: Sequence[WorkspaceDocumentDiagnosticReport] = ...
 
 
-@attrs.define
-class WorkspaceDiagnosticReportPartialResult:
+class WorkspaceDiagnosticReportPartialResult(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A partial result for a workspace diagnostic report.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    items: Sequence[WorkspaceDocumentDiagnosticReport] = attrs.field()
+    items: Sequence[WorkspaceDocumentDiagnosticReport] = ...
 
 
-@attrs.define
-class DidOpenNotebookDocumentParams:
+class DidOpenNotebookDocumentParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The params sent in an open notebook document notification.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    notebook_document: "NotebookDocument" = attrs.field()
+    notebook_document: "NotebookDocument" = ...
     """The notebook document that got opened."""
 
-    cell_text_documents: Sequence["TextDocumentItem"] = attrs.field()
+    cell_text_documents: Sequence["TextDocumentItem"] = ...
     """The text documents that represent the content
     of a notebook cell."""
 
 
-@attrs.define
-class NotebookDocumentSyncOptions:
+class NotebookDocumentSyncOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Options specific to a notebook plus its cells
     to be synced to the server.
-
+    
     If a selector provides a notebook document
     filter but no cell selector all cells of a
     matching notebook document will be synced.
-
+    
     If a selector provides no notebook document
     filter but only a cell selector all notebook
     document that contain at least one matching
     cell will be synced.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
     notebook_selector: Sequence[
         Union["NotebookDocumentFilterWithNotebook", "NotebookDocumentFilterWithCells"]
-    ] = attrs.field()
+    ] = ...
     """The notebooks to be synced"""
 
-    save: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    save: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether save notification should be forwarded to
     the server. Will only be honored if mode === `notebook`."""
 
 
-@attrs.define
-class NotebookDocumentSyncRegistrationOptions:
+class NotebookDocumentSyncRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options specific to a notebook.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
     notebook_selector: Sequence[
         Union["NotebookDocumentFilterWithNotebook", "NotebookDocumentFilterWithCells"]
-    ] = attrs.field()
+    ] = ...
     """The notebooks to be synced"""
 
-    save: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    save: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether save notification should be forwarded to
     the server. Will only be honored if mode === `notebook`."""
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class DidChangeNotebookDocumentParams:
+class DidChangeNotebookDocumentParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The params sent in a change notebook document notification.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    notebook_document: "VersionedNotebookDocumentIdentifier" = attrs.field()
+    notebook_document: "VersionedNotebookDocumentIdentifier" = ...
     """The notebook document that did change. The version number points
     to the version after all provided changes have been applied. If
     only the text document content of a cell changes the notebook version
     doesn't necessarily have to change."""
 
-    change: "NotebookDocumentChangeEvent" = attrs.field()
+    change: "NotebookDocumentChangeEvent" = ...
     """The actual changes to the notebook document.
     
     The changes describe single state changes to the notebook document.
@@ -2702,257 +2637,235 @@ class DidChangeNotebookDocumentParams:
       you receive them."""
 
 
-@attrs.define
-class DidSaveNotebookDocumentParams:
+class DidSaveNotebookDocumentParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The params sent in a save notebook document notification.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    notebook_document: "NotebookDocumentIdentifier" = attrs.field()
+    notebook_document: "NotebookDocumentIdentifier" = ...
     """The notebook document that got saved."""
 
 
-@attrs.define
-class DidCloseNotebookDocumentParams:
+class DidCloseNotebookDocumentParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The params sent in a close notebook document notification.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    notebook_document: "NotebookDocumentIdentifier" = attrs.field()
+    notebook_document: "NotebookDocumentIdentifier" = ...
     """The notebook document that got closed."""
 
-    cell_text_documents: Sequence["TextDocumentIdentifier"] = attrs.field()
+    cell_text_documents: Sequence["TextDocumentIdentifier"] = ...
     """The text documents that represent the content
     of a notebook cell that got closed."""
 
 
-@attrs.define
-class InlineCompletionParams:
+class InlineCompletionParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A parameter literal used in inline completion requests.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    context: "InlineCompletionContext" = attrs.field()
+    context: "InlineCompletionContext" = ...
     """Additional information about the context in which inline completions were
     requested."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class InlineCompletionList:
+class InlineCompletionList(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents a collection of {@link InlineCompletionItem inline completion items} to be presented in the editor.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    items: Sequence["InlineCompletionItem"] = attrs.field()
+    items: Sequence["InlineCompletionItem"] = ...
     """The inline completion items"""
 
 
-@attrs.define
-class InlineCompletionItem:
+class InlineCompletionItem(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """An inline completion item represents a text snippet that is proposed inline to complete text that is being typed.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    insert_text: Union[str, "StringValue"] = attrs.field()
+    insert_text: Union[str, "StringValue"] = ...
     """The text to replace the range with. Must be set."""
 
-    filter_text: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    filter_text: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A text that is used to decide if this inline completion should be shown. When `falsy` the {@link InlineCompletionItem.insertText} is used."""
 
-    range: Optional["Range"] = attrs.field(default=None)
+    range: Optional["Range"] = Field(default=None, exclude_if=_exclude_if_none)
     """The range to replace. Must begin and end on the same line."""
 
-    command: Optional["Command"] = attrs.field(default=None)
+    command: Optional["Command"] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional {@link Command} that is executed *after* inserting this completion."""
 
 
-@attrs.define
-class InlineCompletionOptions:
+class InlineCompletionOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Inline completion options used during static registration.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class InlineCompletionRegistrationOptions:
+class InlineCompletionRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Inline completion options used during static or dynamic registration.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class TextDocumentContentParams:
+class TextDocumentContentParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Parameters for the `workspace/textDocumentContent` request.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The uri of the text document."""
 
 
-@attrs.define
-class TextDocumentContentResult:
+class TextDocumentContentResult(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Result of the `workspace/textDocumentContent` request.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    text: str = attrs.field(validator=attrs.validators.instance_of(str))
+    text: str = ...
     """The text content of the text document. Please note, that the content of
     any subsequent open notifications for the text document might differ
     from the returned content due to whitespace and line ending
     normalizations done on the client"""
 
 
-@attrs.define
-class TextDocumentContentOptions:
+class TextDocumentContentOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Text document content provider options.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    schemes: Sequence[str] = attrs.field()
+    schemes: Sequence[str] = ...
     """The schemes for which the server provides content."""
 
 
-@attrs.define
-class TextDocumentContentRegistrationOptions:
+class TextDocumentContentRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Text document content provider registration options.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    schemes: Sequence[str] = attrs.field()
+    schemes: Sequence[str] = ...
     """The schemes for which the server provides content."""
 
-    id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The id used to register the request. The id can be used to deregister
     the request again. See also Registration#id."""
 
 
-@attrs.define
-class TextDocumentContentRefreshParams:
+class TextDocumentContentRefreshParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Parameters for the `workspace/textDocumentContent/refresh` request.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The uri of the text document to refresh."""
 
 
-@attrs.define
-class RegistrationParams:
-    registrations: Sequence["Registration"] = attrs.field()
+class RegistrationParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    registrations: Sequence["Registration"] = ...
 
 
-@attrs.define
-class UnregistrationParams:
-    unregisterations: Sequence["Unregistration"] = attrs.field()
+class UnregistrationParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    unregisterations: Sequence["Unregistration"] = ...
 
 
-@attrs.define
-class _InitializeParams:
+class _InitializeParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The initialize parameters"""
 
-    capabilities: "ClientCapabilities" = attrs.field()
+    capabilities: "ClientCapabilities" = ...
     """The capabilities provided by the client (editor or tool)"""
 
-    process_id: Optional[Union[int, None]] = attrs.field(default=None)
+    process_id: Optional[Union[Integer, None]] = None
     """The process Id of the parent process that started
     the server.
     
     Is `null` if the process has not been started by another process.
     If the parent process is not alive then the server should exit."""
 
-    client_info: Optional["ClientInfo"] = attrs.field(default=None)
+    client_info: Optional["ClientInfo"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Information about the client
     
     @since 3.15.0"""
     # Since: 3.15.0
 
-    locale: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    locale: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The locale the client is currently showing the user interface
     in. This must not necessarily be the locale of the operating
     system.
@@ -2963,34 +2876,41 @@ class _InitializeParams:
     @since 3.16.0"""
     # Since: 3.16.0
 
-    root_path: Optional[Union[str, None]] = attrs.field(default=None)
+    root_path: Optional[Union[str, None]] = Field(
+        default=None, deprecated="in favour of rootUri."
+    )
     """The rootPath of the workspace. Is null
     if no folder is open.
     
     @deprecated in favour of rootUri."""
 
-    root_uri: Optional[Union[str, None]] = attrs.field(default=None)
+    root_uri: Optional[Union[str, None]] = Field(
+        default=None, deprecated="in favour of workspaceFolders."
+    )
     """The rootUri of the workspace. Is null if no
     folder is open. If both `rootPath` and `rootUri` are set
     `rootUri` wins.
     
     @deprecated in favour of workspaceFolders."""
 
-    initialization_options: Optional[LSPAny] = attrs.field(default=None)
+    initialization_options: Optional[LSPAny] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """User provided initialization options."""
 
-    trace: Optional[TraceValue] = attrs.field(default=None)
+    trace: Optional[TraceValue] = Field(default=None, exclude_if=_exclude_if_none)
     """The initial trace setting. If omitted trace is disabled ('off')."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class WorkspaceFoldersInitializeParams:
-    workspace_folders: Optional[Union[Sequence[WorkspaceFolder], None]] = attrs.field(
-        default=None
-    )
+class WorkspaceFoldersInitializeParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    workspace_folders: Optional[Union[Sequence[WorkspaceFolder], None]] = None
     """The workspace folders configured in the client when the server starts.
     
     This property is only available if the client supports workspace folders.
@@ -3001,28 +2921,28 @@ class WorkspaceFoldersInitializeParams:
     # Since: 3.6.0
 
 
-@attrs.define
-class InitializeParams:
-    capabilities: "ClientCapabilities" = attrs.field()
+class InitializeParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    capabilities: "ClientCapabilities" = ...
     """The capabilities provided by the client (editor or tool)"""
 
-    process_id: Optional[Union[int, None]] = attrs.field(default=None)
+    process_id: Optional[Union[Integer, None]] = None
     """The process Id of the parent process that started
     the server.
     
     Is `null` if the process has not been started by another process.
     If the parent process is not alive then the server should exit."""
 
-    client_info: Optional["ClientInfo"] = attrs.field(default=None)
+    client_info: Optional["ClientInfo"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Information about the client
     
     @since 3.15.0"""
     # Since: 3.15.0
 
-    locale: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    locale: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The locale the client is currently showing the user interface
     in. This must not necessarily be the locale of the operating
     system.
@@ -3033,31 +2953,37 @@ class InitializeParams:
     @since 3.16.0"""
     # Since: 3.16.0
 
-    root_path: Optional[Union[str, None]] = attrs.field(default=None)
+    root_path: Optional[Union[str, None]] = Field(
+        default=None, deprecated="in favour of rootUri."
+    )
     """The rootPath of the workspace. Is null
     if no folder is open.
     
     @deprecated in favour of rootUri."""
 
-    root_uri: Optional[Union[str, None]] = attrs.field(default=None)
+    root_uri: Optional[Union[str, None]] = Field(
+        default=None, deprecated="in favour of workspaceFolders."
+    )
     """The rootUri of the workspace. Is null if no
     folder is open. If both `rootPath` and `rootUri` are set
     `rootUri` wins.
     
     @deprecated in favour of workspaceFolders."""
 
-    initialization_options: Optional[LSPAny] = attrs.field(default=None)
+    initialization_options: Optional[LSPAny] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """User provided initialization options."""
 
-    trace: Optional[TraceValue] = attrs.field(default=None)
+    trace: Optional[TraceValue] = Field(default=None, exclude_if=_exclude_if_none)
     """The initial trace setting. If omitted trace is disabled ('off')."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    workspace_folders: Optional[Union[Sequence[WorkspaceFolder], None]] = attrs.field(
-        default=None
-    )
+    workspace_folders: Optional[Union[Sequence[WorkspaceFolder], None]] = None
     """The workspace folders configured in the client when the server starts.
     
     This property is only available if the client supports workspace folders.
@@ -3068,108 +2994,118 @@ class InitializeParams:
     # Since: 3.6.0
 
 
-@attrs.define
-class InitializeResult:
+class InitializeResult(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The result returned from an initialize request."""
 
-    capabilities: "ServerCapabilities" = attrs.field()
+    capabilities: "ServerCapabilities" = ...
     """The capabilities the language server provides."""
 
-    server_info: Optional["ServerInfo"] = attrs.field(default=None)
+    server_info: Optional["ServerInfo"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Information about the server.
     
     @since 3.15.0"""
     # Since: 3.15.0
 
 
-@attrs.define
-class InitializeError:
+class InitializeError(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The data type of the ResponseError if the
     initialize request fails."""
 
-    retry: bool = attrs.field(validator=attrs.validators.instance_of(bool))
+    retry: bool = ...
     """Indicates whether the client execute the following retry logic:
     (1) show the message provided by the ResponseError to the user
     (2) user selects retry or cancel
     (3) if user selected retry the initialize method is sent again."""
 
 
-@attrs.define
-class InitializedParams:
+class InitializedParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
     pass
 
 
-@attrs.define
-class DidChangeConfigurationParams:
+class DidChangeConfigurationParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters of a change configuration notification."""
 
-    settings: LSPAny = attrs.field()
+    settings: LSPAny = ...
     """The actual changed settings"""
 
 
-@attrs.define
-class DidChangeConfigurationRegistrationOptions:
-    section: Optional[Union[str, Sequence[str]]] = attrs.field(default=None)
+class DidChangeConfigurationRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    section: Optional[Union[str, Sequence[str]]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
 
 
-@attrs.define
-class ShowMessageParams:
+class ShowMessageParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters of a notification message."""
 
-    type: MessageType = attrs.field()
+    type: MessageType = ...
     """The message type. See {@link MessageType}"""
 
-    message: str = attrs.field(validator=attrs.validators.instance_of(str))
+    message: str = ...
     """The actual message."""
 
 
-@attrs.define
-class ShowMessageRequestParams:
-    type: MessageType = attrs.field()
+class ShowMessageRequestParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    type: MessageType = ...
     """The message type. See {@link MessageType}"""
 
-    message: str = attrs.field(validator=attrs.validators.instance_of(str))
+    message: str = ...
     """The actual message."""
 
-    actions: Optional[Sequence["MessageActionItem"]] = attrs.field(default=None)
+    actions: Optional[Sequence["MessageActionItem"]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The message action items to present."""
 
 
-@attrs.define
-class MessageActionItem:
-    title: str = attrs.field(validator=attrs.validators.instance_of(str))
+class MessageActionItem(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    title: str = ...
     """A short title like 'Retry', 'Open Log' etc."""
 
 
-@attrs.define
-class LogMessageParams:
+class LogMessageParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The log message parameters."""
 
-    type: MessageType = attrs.field()
+    type: MessageType = ...
     """The message type. See {@link MessageType}"""
 
-    message: str = attrs.field(validator=attrs.validators.instance_of(str))
+    message: str = ...
     """The actual message."""
 
 
-@attrs.define
-class DidOpenTextDocumentParams:
+class DidOpenTextDocumentParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters sent in an open text document notification"""
 
-    text_document: "TextDocumentItem" = attrs.field()
+    text_document: "TextDocumentItem" = ...
     """The document that was opened."""
 
 
-@attrs.define
-class DidChangeTextDocumentParams:
+class DidChangeTextDocumentParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The change text document notification's parameters."""
 
-    text_document: "VersionedTextDocumentIdentifier" = attrs.field()
+    text_document: "VersionedTextDocumentIdentifier" = ...
     """The document that did change. The version number points
     to the version after all provided content changes have
     been applied."""
 
-    content_changes: Sequence[TextDocumentContentChangeEvent] = attrs.field()
+    content_changes: Sequence[TextDocumentContentChangeEvent] = ...
     """The actual content changes. The content changes describe single state changes
     to the document. So if there are two content changes c1 (at array index 0) and
     c2 (at array index 1) for a document in state S then c1 moves the document from
@@ -3183,158 +3119,149 @@ class DidChangeTextDocumentParams:
       you receive them."""
 
 
-@attrs.define
-class TextDocumentChangeRegistrationOptions:
+class TextDocumentChangeRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Describe options to be used when registered for text document change events."""
 
-    sync_kind: TextDocumentSyncKind = attrs.field()
+    sync_kind: TextDocumentSyncKind = ...
     """How documents are synced to the server."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
 
-@attrs.define
-class DidCloseTextDocumentParams:
+class DidCloseTextDocumentParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters sent in a close text document notification"""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The document that was closed."""
 
 
-@attrs.define
-class DidSaveTextDocumentParams:
+class DidSaveTextDocumentParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters sent in a save text document notification"""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The document that was saved."""
 
-    text: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    text: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """Optional the content when saved. Depends on the includeText value
     when the save notification was requested."""
 
 
-@attrs.define
-class SaveOptions:
+class SaveOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Save options."""
 
-    include_text: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    include_text: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client is supposed to include the content on save."""
 
 
-@attrs.define
-class TextDocumentSaveRegistrationOptions:
+class TextDocumentSaveRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Save registration options."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    include_text: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    include_text: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client is supposed to include the content on save."""
 
 
-@attrs.define
-class WillSaveTextDocumentParams:
+class WillSaveTextDocumentParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters sent in a will save text document notification."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The document that will be saved."""
 
-    reason: TextDocumentSaveReason = attrs.field()
+    reason: TextDocumentSaveReason = ...
     """The 'TextDocumentSaveReason'."""
 
 
-@attrs.define
-class TextEdit:
+class TextEdit(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A text edit applicable to a text document."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The range of the text document to be manipulated. To insert
     text into a document create a range where start === end."""
 
-    new_text: str = attrs.field(validator=attrs.validators.instance_of(str))
+    new_text: str = ...
     """The string to be inserted. For delete operations use an
     empty string."""
 
 
-@attrs.define
-class DidChangeWatchedFilesParams:
+class DidChangeWatchedFilesParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The watched files change notification's parameters."""
 
-    changes: Sequence["FileEvent"] = attrs.field()
+    changes: Sequence["FileEvent"] = ...
     """The actual file events."""
 
 
-@attrs.define
-class DidChangeWatchedFilesRegistrationOptions:
+class DidChangeWatchedFilesRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Describe options to be used when registered for text document change events."""
 
-    watchers: Sequence["FileSystemWatcher"] = attrs.field()
+    watchers: Sequence["FileSystemWatcher"] = ...
     """The watchers to register."""
 
 
-@attrs.define
-class PublishDiagnosticsParams:
+class PublishDiagnosticsParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The publish diagnostic notification's parameters."""
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The URI for which diagnostic information is reported."""
 
-    diagnostics: Sequence["Diagnostic"] = attrs.field()
+    diagnostics: Sequence["Diagnostic"] = ...
     """An array of diagnostic information items."""
 
-    version: Optional[int] = attrs.field(
-        validator=attrs.validators.optional(validators.integer_validator), default=None
-    )
+    version: Optional[Integer] = Field(default=None, exclude_if=_exclude_if_none)
     """Optional the version number of the document the diagnostics are published for.
     
     @since 3.15.0"""
     # Since: 3.15.0
 
 
-@attrs.define
-class CompletionParams:
+class CompletionParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Completion parameters"""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    context: Optional["CompletionContext"] = attrs.field(default=None)
+    context: Optional["CompletionContext"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The completion context. This is only available it the client specifies
     to send this using the client capability `textDocument.completion.contextSupport === true`"""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class CompletionItem:
+class CompletionItem(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A completion item represents a text snippet that is
     proposed to complete text that is being typed."""
 
-    label: str = attrs.field(validator=attrs.validators.instance_of(str))
+    label: str = ...
     """The label of this completion item.
     
     The label property is also by default the text that
@@ -3343,69 +3270,61 @@ class CompletionItem:
     If label details are provided the label itself should
     be an unqualified name of the completion item."""
 
-    label_details: Optional["CompletionItemLabelDetails"] = attrs.field(default=None)
+    label_details: Optional["CompletionItemLabelDetails"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Additional details for the label
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    kind: Optional[CompletionItemKind] = attrs.field(default=None)
+    kind: Optional[CompletionItemKind] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The kind of this completion item. Based of the kind
     an icon is chosen by the editor."""
 
-    tags: Optional[Sequence[CompletionItemTag]] = attrs.field(default=None)
+    tags: Optional[Sequence[CompletionItemTag]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Tags for this completion item.
     
     @since 3.15.0"""
     # Since: 3.15.0
 
-    detail: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    detail: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A human-readable string with additional information
     about this item, like type or symbol information."""
 
-    documentation: Optional[Union[str, "MarkupContent"]] = attrs.field(default=None)
+    documentation: Optional[Union[str, "MarkupContent"]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """A human-readable string that represents a doc-comment."""
 
-    deprecated: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    deprecated: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none, deprecated="Use `tags` instead."
     )
     """Indicates if this item is deprecated.
     @deprecated Use `tags` instead."""
 
-    preselect: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    preselect: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Select this item when showing.
     
     *Note* that only one completion item can be selected and that the
     tool / client decides which item that is. The rule is that the *first*
     item of those that match best is selected."""
 
-    sort_text: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    sort_text: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A string that should be used when comparing this item
     with other items. When `falsy` the {@link CompletionItem.label label}
     is used."""
 
-    filter_text: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    filter_text: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A string that should be used when filtering a set of
     completion items. When `falsy` the {@link CompletionItem.label label}
     is used."""
 
-    insert_text: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    insert_text: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A string that should be inserted into a document when selecting
     this completion. When `falsy` the {@link CompletionItem.label label}
     is used.
@@ -3418,7 +3337,9 @@ class CompletionItem:
     recommended to use `textEdit` instead since it avoids additional client
     side interpretation."""
 
-    insert_text_format: Optional[InsertTextFormat] = attrs.field(default=None)
+    insert_text_format: Optional[InsertTextFormat] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The format of the insert text. The format applies to both the
     `insertText` property and the `newText` property of a provided
     `textEdit`. If omitted defaults to `InsertTextFormat.PlainText`.
@@ -3426,7 +3347,9 @@ class CompletionItem:
     Please note that the insertTextFormat doesn't apply to
     `additionalTextEdits`."""
 
-    insert_text_mode: Optional[InsertTextMode] = attrs.field(default=None)
+    insert_text_mode: Optional[InsertTextMode] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """How whitespace and indentation is handled during completion
     item insertion. If not provided the clients default value depends on
     the `textDocument.completion.insertTextMode` client capability.
@@ -3434,8 +3357,8 @@ class CompletionItem:
     @since 3.16.0"""
     # Since: 3.16.0
 
-    text_edit: Optional[Union[TextEdit, "InsertReplaceEdit"]] = attrs.field(
-        default=None
+    text_edit: Optional[Union[TextEdit, "InsertReplaceEdit"]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """An {@link TextEdit edit} which is applied to a document when selecting
     this completion. When an edit is provided the value of
@@ -3459,10 +3382,7 @@ class CompletionItem:
     @since 3.16.0 additional type `InsertReplaceEdit`"""
     # Since: 3.16.0 additional type `InsertReplaceEdit`
 
-    text_edit_text: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    text_edit_text: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The edit text used if the completion item is part of a CompletionList and
     CompletionList defines an item default for the text edit range.
     
@@ -3475,7 +3395,9 @@ class CompletionItem:
     @since 3.17.0"""
     # Since: 3.17.0
 
-    additional_text_edits: Optional[Sequence[TextEdit]] = attrs.field(default=None)
+    additional_text_edits: Optional[Sequence[TextEdit]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional array of additional {@link TextEdit text edits} that are applied when
     selecting this completion. Edits must not overlap (including the same insert position)
     with the main {@link CompletionItem.textEdit edit} nor with themselves.
@@ -3484,36 +3406,40 @@ class CompletionItem:
     (for example adding an import statement at the top of the file if the completion item will
     insert an unqualified type)."""
 
-    commit_characters: Optional[Sequence[str]] = attrs.field(default=None)
+    commit_characters: Optional[Sequence[str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional set of characters that when pressed while this completion is active will accept it first and
     then type that character. *Note* that all commit characters should have `length=1` and that superfluous
     characters will be ignored."""
 
-    command: Optional["Command"] = attrs.field(default=None)
+    command: Optional["Command"] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional {@link Command command} that is executed *after* inserting this completion. *Note* that
     additional modifications to the current document should be described with the
     {@link CompletionItem.additionalTextEdits additionalTextEdits}-property."""
 
-    data: Optional[LSPAny] = attrs.field(default=None)
+    data: Optional[LSPAny] = Field(default=None, exclude_if=_exclude_if_none)
     """A data entry field that is preserved on a completion item between a
     {@link CompletionRequest} and a {@link CompletionResolveRequest}."""
 
 
-@attrs.define
-class CompletionList:
+class CompletionList(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents a collection of {@link CompletionItem completion items} to be presented
     in the editor."""
 
-    is_incomplete: bool = attrs.field(validator=attrs.validators.instance_of(bool))
+    is_incomplete: bool = ...
     """This list it not complete. Further typing results in recomputing this list.
     
     Recomputed lists have all their items replaced (not appended) in the
     incomplete completion sessions."""
 
-    items: Sequence[CompletionItem] = attrs.field()
+    items: Sequence[CompletionItem] = ...
     """The completion items."""
 
-    item_defaults: Optional["CompletionItemDefaults"] = attrs.field(default=None)
+    item_defaults: Optional["CompletionItemDefaults"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """In many cases the items of an actual completion result share the same
     value for properties like `commitCharacters` or the range of a text
     edit. A completion list can therefore define item defaults which will
@@ -3531,7 +3457,9 @@ class CompletionList:
     @since 3.17.0"""
     # Since: 3.17.0
 
-    apply_kind: Optional["CompletionItemApplyKinds"] = attrs.field(default=None)
+    apply_kind: Optional["CompletionItemApplyKinds"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Specifies how fields from a completion item should be combined with those
     from `completionList.itemDefaults`.
     
@@ -3552,11 +3480,13 @@ class CompletionList:
     # Since: 3.18.0
 
 
-@attrs.define
-class CompletionOptions:
+class CompletionOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Completion options."""
 
-    trigger_characters: Optional[Sequence[str]] = attrs.field(default=None)
+    trigger_characters: Optional[Sequence[str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Most tools trigger completion request automatically without explicitly requesting
     it using a keyboard shortcut (e.g. Ctrl+Space). Typically they do so when the user
     starts to type an identifier. For example if the user types `c` in a JavaScript file
@@ -3566,7 +3496,9 @@ class CompletionOptions:
     If code complete should automatically be trigger on characters not being valid inside
     an identifier (for example `.` in JavaScript) list them in `triggerCharacters`."""
 
-    all_commit_characters: Optional[Sequence[str]] = attrs.field(default=None)
+    all_commit_characters: Optional[Sequence[str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The list of all possible characters that commit a completion. This field can be used
     if clients don't support individual commit characters per completion item. See
     `ClientCapabilities.textDocument.completion.completionItem.commitCharactersSupport`
@@ -3577,37 +3509,35 @@ class CompletionOptions:
     @since 3.2.0"""
     # Since: 3.2.0
 
-    resolve_provider: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    resolve_provider: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides support to resolve additional
     information for a completion item."""
 
-    completion_item: Optional["ServerCompletionItemOptions"] = attrs.field(default=None)
+    completion_item: Optional["ServerCompletionItemOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server supports the following `CompletionItem` specific
     capabilities.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class CompletionRegistrationOptions:
+class CompletionRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link CompletionRequest}."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    trigger_characters: Optional[Sequence[str]] = attrs.field(default=None)
+    trigger_characters: Optional[Sequence[str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Most tools trigger completion request automatically without explicitly requesting
     it using a keyboard shortcut (e.g. Ctrl+Space). Typically they do so when the user
     starts to type an identifier. For example if the user types `c` in a JavaScript file
@@ -3617,7 +3547,9 @@ class CompletionRegistrationOptions:
     If code complete should automatically be trigger on characters not being valid inside
     an identifier (for example `.` in JavaScript) list them in `triggerCharacters`."""
 
-    all_commit_characters: Optional[Sequence[str]] = attrs.field(default=None)
+    all_commit_characters: Optional[Sequence[str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The list of all possible characters that commit a completion. This field can be used
     if clients don't support individual commit characters per completion item. See
     `ClientCapabilities.textDocument.completion.completionItem.commitCharactersSupport`
@@ -3628,112 +3560,110 @@ class CompletionRegistrationOptions:
     @since 3.2.0"""
     # Since: 3.2.0
 
-    resolve_provider: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    resolve_provider: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides support to resolve additional
     information for a completion item."""
 
-    completion_item: Optional["ServerCompletionItemOptions"] = attrs.field(default=None)
+    completion_item: Optional["ServerCompletionItemOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server supports the following `CompletionItem` specific
     capabilities.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class HoverParams:
+class HoverParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Parameters for a {@link HoverRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class Hover:
+class Hover(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The result of a hover request."""
 
-    contents: Union["MarkupContent", MarkedString, Sequence[MarkedString]] = (
-        attrs.field()
-    )
+    contents: Union["MarkupContent", MarkedString, Sequence[MarkedString]] = ...
     """The hover's content"""
 
-    range: Optional["Range"] = attrs.field(default=None)
+    range: Optional["Range"] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional range inside the text document that is used to
     visualize the hover, e.g. by changing the background color."""
 
 
-@attrs.define
-class HoverOptions:
+class HoverOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Hover options."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class HoverRegistrationOptions:
+class HoverRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link HoverRequest}."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class SignatureHelpParams:
+class SignatureHelpParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Parameters for a {@link SignatureHelpRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    context: Optional["SignatureHelpContext"] = attrs.field(default=None)
+    context: Optional["SignatureHelpContext"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The signature help context. This is only available if the client specifies
     to send this using the client capability `textDocument.signatureHelp.contextSupport === true`
     
     @since 3.15.0"""
     # Since: 3.15.0
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class SignatureHelp:
+class SignatureHelp(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Signature help represents the signature of something
     callable. There can be multiple signature but only one
     active and only one active parameter."""
 
-    signatures: Sequence["SignatureInformation"] = attrs.field()
+    signatures: Sequence["SignatureInformation"] = ...
     """One or more signatures."""
 
-    active_signature: Optional[int] = attrs.field(
-        validator=attrs.validators.optional(validators.uinteger_validator), default=None
+    active_signature: Optional[Uinteger] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The active signature. If omitted or the value lies outside the
     range of `signatures` the value defaults to zero or is ignored if
@@ -3745,7 +3675,7 @@ class SignatureHelp:
     In future version of the protocol this property might become
     mandatory to better express this."""
 
-    active_parameter: Optional[Union[int, None]] = attrs.field(default=None)
+    active_parameter: Optional[Union[Uinteger, None]] = None
     """The active parameter of the active signature.
     
     If `null`, no parameter of the signature is active (for example a named
@@ -3764,14 +3694,18 @@ class SignatureHelp:
     the active signature does have any."""
 
 
-@attrs.define
-class SignatureHelpOptions:
+class SignatureHelpOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Server Capabilities for a {@link SignatureHelpRequest}."""
 
-    trigger_characters: Optional[Sequence[str]] = attrs.field(default=None)
+    trigger_characters: Optional[Sequence[str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """List of characters that trigger signature help automatically."""
 
-    retrigger_characters: Optional[Sequence[str]] = attrs.field(default=None)
+    retrigger_characters: Optional[Sequence[str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """List of characters that re-trigger signature help.
     
     These trigger characters are only active when signature help is already showing. All trigger characters
@@ -3780,26 +3714,27 @@ class SignatureHelpOptions:
     @since 3.15.0"""
     # Since: 3.15.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class SignatureHelpRegistrationOptions:
+class SignatureHelpRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link SignatureHelpRequest}."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    trigger_characters: Optional[Sequence[str]] = attrs.field(default=None)
+    trigger_characters: Optional[Sequence[str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """List of characters that trigger signature help automatically."""
 
-    retrigger_characters: Optional[Sequence[str]] = attrs.field(default=None)
+    retrigger_characters: Optional[Sequence[str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """List of characters that re-trigger signature help.
     
     These trigger characters are only active when signature help is already showing. All trigger characters
@@ -3808,206 +3743,210 @@ class SignatureHelpRegistrationOptions:
     @since 3.15.0"""
     # Since: 3.15.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DefinitionParams:
+class DefinitionParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Parameters for a {@link DefinitionRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class DefinitionOptions:
+class DefinitionOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Server Capabilities for a {@link DefinitionRequest}."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DefinitionRegistrationOptions:
+class DefinitionRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link DefinitionRequest}."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class ReferenceParams:
+class ReferenceParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Parameters for a {@link ReferencesRequest}."""
 
-    context: "ReferenceContext" = attrs.field()
+    context: "ReferenceContext" = ...
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class ReferenceOptions:
+class ReferenceOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Reference options."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class ReferenceRegistrationOptions:
+class ReferenceRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link ReferencesRequest}."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DocumentHighlightParams:
+class DocumentHighlightParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Parameters for a {@link DocumentHighlightRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class DocumentHighlight:
+class DocumentHighlight(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A document highlight is a range inside a text document which deserves
     special attention. Usually a document highlight is visualized by changing
     the background color of its range."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The range this highlight applies to."""
 
-    kind: Optional[DocumentHighlightKind] = attrs.field(default=None)
+    kind: Optional[DocumentHighlightKind] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The highlight kind, default is {@link DocumentHighlightKind.Text text}."""
 
 
-@attrs.define
-class DocumentHighlightOptions:
+class DocumentHighlightOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Provider options for a {@link DocumentHighlightRequest}."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DocumentHighlightRegistrationOptions:
+class DocumentHighlightRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link DocumentHighlightRequest}."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DocumentSymbolParams:
+class DocumentSymbolParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Parameters for a {@link DocumentSymbolRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class BaseSymbolInformation:
+class BaseSymbolInformation(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A base for all symbol information."""
 
-    name: str = attrs.field(validator=attrs.validators.instance_of(str))
+    name: str = ...
     """The name of this symbol."""
 
-    kind: SymbolKind = attrs.field()
+    kind: SymbolKind = ...
     """The kind of this symbol."""
 
-    tags: Optional[Sequence[SymbolTag]] = attrs.field(default=None)
+    tags: Optional[Sequence[SymbolTag]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Tags for this symbol.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    container_name: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    container_name: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The name of the symbol containing this symbol. This information is for
     user interface purposes (e.g. to render a qualifier in the user interface
     if necessary). It can't be used to re-infer a hierarchy for the document
     symbols."""
 
 
-@attrs.define
-class SymbolInformation:
+class SymbolInformation(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents information about programming constructs like variables, classes,
     interfaces etc."""
 
-    location: Location = attrs.field()
+    location: Location = ...
     """The location of this symbol. The location's range is used by a tool
     to reveal the location in the editor. If the symbol is selected in the
     tool the range's start information is used to position the cursor. So
@@ -4018,167 +3957,156 @@ class SymbolInformation:
     syntax tree. It can therefore not be used to re-construct a hierarchy of
     the symbols."""
 
-    name: str = attrs.field(validator=attrs.validators.instance_of(str))
+    name: str = ...
     """The name of this symbol."""
 
-    kind: SymbolKind = attrs.field()
+    kind: SymbolKind = ...
     """The kind of this symbol."""
 
-    deprecated: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    deprecated: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none, deprecated="Use tags instead"
     )
     """Indicates if this symbol is deprecated.
     
     @deprecated Use tags instead"""
 
-    tags: Optional[Sequence[SymbolTag]] = attrs.field(default=None)
+    tags: Optional[Sequence[SymbolTag]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Tags for this symbol.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    container_name: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    container_name: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The name of the symbol containing this symbol. This information is for
     user interface purposes (e.g. to render a qualifier in the user interface
     if necessary). It can't be used to re-infer a hierarchy for the document
     symbols."""
 
 
-@attrs.define
-class DocumentSymbol:
+class DocumentSymbol(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents programming constructs like variables, classes, interfaces etc.
     that appear in a document. Document symbols can be hierarchical and they
     have two ranges: one that encloses its definition and one that points to
     its most interesting range, e.g. the range of an identifier."""
 
-    name: str = attrs.field(validator=attrs.validators.instance_of(str))
+    name: str = ...
     """The name of this symbol. Will be displayed in the user interface and therefore must not be
     an empty string or a string only consisting of white spaces."""
 
-    kind: SymbolKind = attrs.field()
+    kind: SymbolKind = ...
     """The kind of this symbol."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The range enclosing this symbol not including leading/trailing whitespace but everything else
     like comments. This information is typically used to determine if the clients cursor is
     inside the symbol to reveal in the symbol in the UI."""
 
-    selection_range: "Range" = attrs.field()
+    selection_range: "Range" = ...
     """The range that should be selected and revealed when this symbol is being picked, e.g the name of a function.
     Must be contained by the `range`."""
 
-    detail: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    detail: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """More detail for this symbol, e.g the signature of a function."""
 
-    tags: Optional[Sequence[SymbolTag]] = attrs.field(default=None)
+    tags: Optional[Sequence[SymbolTag]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Tags for this document symbol.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    deprecated: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    deprecated: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none, deprecated="Use tags instead"
     )
     """Indicates if this symbol is deprecated.
     
     @deprecated Use tags instead"""
 
-    children: Optional[Sequence["DocumentSymbol"]] = attrs.field(default=None)
+    children: Optional[Sequence["DocumentSymbol"]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Children of this symbol, e.g. properties of a class."""
 
 
-@attrs.define
-class DocumentSymbolOptions:
+class DocumentSymbolOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Provider options for a {@link DocumentSymbolRequest}."""
 
-    label: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    label: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A human-readable string that is shown when multiple outlines trees
     are shown for the same document.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DocumentSymbolRegistrationOptions:
+class DocumentSymbolRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link DocumentSymbolRequest}."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    label: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    label: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A human-readable string that is shown when multiple outlines trees
     are shown for the same document.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class CodeActionParams:
+class CodeActionParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters of a {@link CodeActionRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The document in which the command was invoked."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The range for which the command was invoked."""
 
-    context: "CodeActionContext" = attrs.field()
+    context: "CodeActionContext" = ...
     """Context carrying additional information."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class Command:
+class Command(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents a reference to a command. Provides a title which
     will be used to represent a command in the UI and, optionally,
     an array of arguments which will be passed to the command handler
     function when invoked."""
 
-    title: str = attrs.field(validator=attrs.validators.instance_of(str))
+    title: str = ...
     """Title of the command, like `save`."""
 
-    command: str = attrs.field(validator=attrs.validators.instance_of(str))
+    command: str = ...
     """The identifier of the actual command handler."""
 
-    tooltip: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    tooltip: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional tooltip.
     
     @since 3.18.0
@@ -4186,33 +4114,36 @@ class Command:
     # Since: 3.18.0
     # Proposed
 
-    arguments: Optional[Sequence[LSPAny]] = attrs.field(default=None)
+    arguments: Optional[Sequence[LSPAny]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Arguments that the command handler should be
     invoked with."""
 
 
-@attrs.define
-class CodeAction:
+class CodeAction(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A code action represents a change that can be performed in code, e.g. to fix a problem or
     to refactor code.
-
+    
     A CodeAction must set either `edit` and/or a `command`. If both are supplied, the `edit` is applied first, then the `command` is executed."""
 
-    title: str = attrs.field(validator=attrs.validators.instance_of(str))
+    title: str = ...
     """A short, human-readable, title for this code action."""
 
-    kind: Optional[Union[CodeActionKind, str]] = attrs.field(default=None)
+    kind: Optional[Union[CodeActionKind, str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The kind of the code action.
     
     Used to filter code actions."""
 
-    diagnostics: Optional[Sequence["Diagnostic"]] = attrs.field(default=None)
+    diagnostics: Optional[Sequence["Diagnostic"]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The diagnostics that this code action resolves."""
 
-    is_preferred: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    is_preferred: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Marks this as a preferred action. Preferred actions are used by the `auto fix` command and can be targeted
     by keybindings.
     
@@ -4222,7 +4153,9 @@ class CodeAction:
     @since 3.15.0"""
     # Since: 3.15.0
 
-    disabled: Optional["CodeActionDisabled"] = attrs.field(default=None)
+    disabled: Optional["CodeActionDisabled"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Marks that the code action cannot currently be applied.
     
     Clients should follow the following guidelines regarding disabled code actions:
@@ -4240,42 +4173,44 @@ class CodeAction:
     @since 3.16.0"""
     # Since: 3.16.0
 
-    edit: Optional[WorkspaceEdit] = attrs.field(default=None)
+    edit: Optional[WorkspaceEdit] = Field(default=None, exclude_if=_exclude_if_none)
     """The workspace edit this code action performs."""
 
-    command: Optional[Command] = attrs.field(default=None)
+    command: Optional[Command] = Field(default=None, exclude_if=_exclude_if_none)
     """A command this code action executes. If a code action
     provides an edit and a command, first the edit is
     executed and then the command."""
 
-    data: Optional[LSPAny] = attrs.field(default=None)
+    data: Optional[LSPAny] = Field(default=None, exclude_if=_exclude_if_none)
     """A data entry field that is preserved on a code action between
     a `textDocument/codeAction` and a `codeAction/resolve` request.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    tags: Optional[Sequence[CodeActionTag]] = attrs.field(default=None)
+    tags: Optional[Sequence[CodeActionTag]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Tags for this code action.
     
     @since 3.18.0 - proposed"""
     # Since: 3.18.0 - proposed
 
 
-@attrs.define
-class CodeActionOptions:
+class CodeActionOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Provider options for a {@link CodeActionRequest}."""
 
-    code_action_kinds: Optional[Sequence[Union[CodeActionKind, str]]] = attrs.field(
-        default=None
+    code_action_kinds: Optional[Sequence[Union[CodeActionKind, str]]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """CodeActionKinds that this server may return.
     
     The list of kinds may be generic, such as `CodeActionKind.Refactor`, or the server
     may list out every specific kind they provide."""
 
-    documentation: Optional[Sequence["CodeActionKindDocumentation"]] = attrs.field(
-        default=None
+    documentation: Optional[Sequence["CodeActionKindDocumentation"]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Static documentation for a class of code actions.
     
@@ -4295,42 +4230,36 @@ class CodeActionOptions:
     # Since: 3.18.0
     # Proposed
 
-    resolve_provider: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    resolve_provider: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides support to resolve additional
     information for a code action.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class CodeActionRegistrationOptions:
+class CodeActionRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link CodeActionRequest}."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    code_action_kinds: Optional[Sequence[Union[CodeActionKind, str]]] = attrs.field(
-        default=None
+    code_action_kinds: Optional[Sequence[Union[CodeActionKind, str]]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """CodeActionKinds that this server may return.
     
     The list of kinds may be generic, such as `CodeActionKind.Refactor`, or the server
     may list out every specific kind they provide."""
 
-    documentation: Optional[Sequence["CodeActionKindDocumentation"]] = attrs.field(
-        default=None
+    documentation: Optional[Sequence["CodeActionKindDocumentation"]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Static documentation for a class of code actions.
     
@@ -4350,27 +4279,23 @@ class CodeActionRegistrationOptions:
     # Since: 3.18.0
     # Proposed
 
-    resolve_provider: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    resolve_provider: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides support to resolve additional
     information for a code action.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class WorkspaceSymbolParams:
+class WorkspaceSymbolParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters of a {@link WorkspaceSymbolRequest}."""
 
-    query: str = attrs.field(validator=attrs.validators.instance_of(str))
+    query: str = ...
     """A query string to filter symbols by. Clients may send an empty
     string here to request all symbols.
     
@@ -4380,202 +4305,188 @@ class WorkspaceSymbolParams:
     characters of *query* appear in their order in a candidate symbol.
     Servers shouldn't use prefix, substring, or similar strict matching."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class WorkspaceSymbol:
+class WorkspaceSymbol(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A special workspace symbol that supports locations without a range.
-
+    
     See also SymbolInformation.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    location: Union[Location, "LocationUriOnly"] = attrs.field()
+    location: Union[Location, "LocationUriOnly"] = ...
     """The location of the symbol. Whether a server is allowed to
     return a location without a range depends on the client
     capability `workspace.symbol.resolveSupport`.
     
     See SymbolInformation#location for more details."""
 
-    name: str = attrs.field(validator=attrs.validators.instance_of(str))
+    name: str = ...
     """The name of this symbol."""
 
-    kind: SymbolKind = attrs.field()
+    kind: SymbolKind = ...
     """The kind of this symbol."""
 
-    data: Optional[LSPAny] = attrs.field(default=None)
+    data: Optional[LSPAny] = Field(default=None, exclude_if=_exclude_if_none)
     """A data entry field that is preserved on a workspace symbol between a
     workspace symbol request and a workspace symbol resolve request."""
 
-    tags: Optional[Sequence[SymbolTag]] = attrs.field(default=None)
+    tags: Optional[Sequence[SymbolTag]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Tags for this symbol.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    container_name: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    container_name: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The name of the symbol containing this symbol. This information is for
     user interface purposes (e.g. to render a qualifier in the user interface
     if necessary). It can't be used to re-infer a hierarchy for the document
     symbols."""
 
 
-@attrs.define
-class WorkspaceSymbolOptions:
+class WorkspaceSymbolOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Server capabilities for a {@link WorkspaceSymbolRequest}."""
 
-    resolve_provider: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    resolve_provider: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides support to resolve additional
     information for a workspace symbol.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class WorkspaceSymbolRegistrationOptions:
+class WorkspaceSymbolRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link WorkspaceSymbolRequest}."""
 
-    resolve_provider: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    resolve_provider: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides support to resolve additional
     information for a workspace symbol.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class CodeLensParams:
+class CodeLensParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters of a {@link CodeLensRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The document to request code lens for."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class CodeLens:
+class CodeLens(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A code lens represents a {@link Command command} that should be shown along with
     source text, like the number of references, a way to run tests, etc.
-
+    
     A code lens is _unresolved_ when no command is associated to it. For performance
     reasons the creation of a code lens and resolving should be done in two stages."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The range in which this code lens is valid. Should only span a single line."""
 
-    command: Optional[Command] = attrs.field(default=None)
+    command: Optional[Command] = Field(default=None, exclude_if=_exclude_if_none)
     """The command this code lens represents."""
 
-    data: Optional[LSPAny] = attrs.field(default=None)
+    data: Optional[LSPAny] = Field(default=None, exclude_if=_exclude_if_none)
     """A data entry field that is preserved on a code lens item between
     a {@link CodeLensRequest} and a {@link CodeLensResolveRequest}"""
 
 
-@attrs.define
-class CodeLensOptions:
+class CodeLensOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Code Lens provider options of a {@link CodeLensRequest}."""
 
-    resolve_provider: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    resolve_provider: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Code lens has a resolve provider as well."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class CodeLensRegistrationOptions:
+class CodeLensRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link CodeLensRequest}."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    resolve_provider: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    resolve_provider: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Code lens has a resolve provider as well."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DocumentLinkParams:
+class DocumentLinkParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters of a {@link DocumentLinkRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The document to provide document links for."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
-    partial_result_token: Optional[ProgressToken] = attrs.field(default=None)
+    partial_result_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report partial results (e.g. streaming) to
     the client."""
 
 
-@attrs.define
-class DocumentLink:
+class DocumentLink(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A document link is a range in a text document that links to an internal or external resource, like another
     text document or a web site."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The range this link applies to."""
 
-    target: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    target: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The uri this link points to. If missing a resolve request is sent later."""
 
-    tooltip: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    tooltip: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The tooltip text when you hover over this link.
     
     If a tooltip is provided, is will be displayed in a string that includes instructions on how to
@@ -4585,114 +4496,101 @@ class DocumentLink:
     @since 3.15.0"""
     # Since: 3.15.0
 
-    data: Optional[LSPAny] = attrs.field(default=None)
+    data: Optional[LSPAny] = Field(default=None, exclude_if=_exclude_if_none)
     """A data entry field that is preserved on a document link between a
     DocumentLinkRequest and a DocumentLinkResolveRequest."""
 
 
-@attrs.define
-class DocumentLinkOptions:
+class DocumentLinkOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Provider options for a {@link DocumentLinkRequest}."""
 
-    resolve_provider: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    resolve_provider: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Document links have a resolve provider as well."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DocumentLinkRegistrationOptions:
+class DocumentLinkRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link DocumentLinkRequest}."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    resolve_provider: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    resolve_provider: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Document links have a resolve provider as well."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DocumentFormattingParams:
+class DocumentFormattingParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters of a {@link DocumentFormattingRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The document to format."""
 
-    options: "FormattingOptions" = attrs.field()
+    options: "FormattingOptions" = ...
     """The format options."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class DocumentFormattingOptions:
+class DocumentFormattingOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Provider options for a {@link DocumentFormattingRequest}."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DocumentFormattingRegistrationOptions:
+class DocumentFormattingRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link DocumentFormattingRequest}."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DocumentRangeFormattingParams:
+class DocumentRangeFormattingParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters of a {@link DocumentRangeFormattingRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The document to format."""
 
-    range: "Range" = attrs.field()
+    range: "Range" = ...
     """The range to format"""
 
-    options: "FormattingOptions" = attrs.field()
+    options: "FormattingOptions" = ...
     """The format options"""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class DocumentRangeFormattingOptions:
+class DocumentRangeFormattingOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Provider options for a {@link DocumentRangeFormattingRequest}."""
 
-    ranges_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    ranges_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether the server supports formatting multiple ranges at once.
     
     @since 3.18.0
@@ -4700,26 +4598,20 @@ class DocumentRangeFormattingOptions:
     # Since: 3.18.0
     # Proposed
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DocumentRangeFormattingRegistrationOptions:
+class DocumentRangeFormattingRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link DocumentRangeFormattingRequest}."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    ranges_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    ranges_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether the server supports formatting multiple ranges at once.
     
     @since 3.18.0
@@ -4727,220 +4619,214 @@ class DocumentRangeFormattingRegistrationOptions:
     # Since: 3.18.0
     # Proposed
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class DocumentRangesFormattingParams:
+class DocumentRangesFormattingParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters of a {@link DocumentRangesFormattingRequest}.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The document to format."""
 
-    ranges: Sequence["Range"] = attrs.field()
+    ranges: Sequence["Range"] = ...
     """The ranges to format"""
 
-    options: "FormattingOptions" = attrs.field()
+    options: "FormattingOptions" = ...
     """The format options"""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class DocumentOnTypeFormattingParams:
+class DocumentOnTypeFormattingParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters of a {@link DocumentOnTypeFormattingRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
+    text_document: "TextDocumentIdentifier" = ...
     """The document to format."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position around which the on type formatting should happen.
     This is not necessarily the exact position where the character denoted
     by the property `ch` got typed."""
 
-    ch: str = attrs.field(validator=attrs.validators.instance_of(str))
+    ch: str = ...
     """The character that has been typed that triggered the formatting
     on type request. That is not necessarily the last character that
     got inserted into the document since the client could auto insert
     characters as well (e.g. like automatic brace completion)."""
 
-    options: "FormattingOptions" = attrs.field()
+    options: "FormattingOptions" = ...
     """The formatting options."""
 
 
-@attrs.define
-class DocumentOnTypeFormattingOptions:
+class DocumentOnTypeFormattingOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Provider options for a {@link DocumentOnTypeFormattingRequest}."""
 
-    first_trigger_character: str = attrs.field(
-        validator=attrs.validators.instance_of(str)
-    )
+    first_trigger_character: str = ...
     """A character on which formatting should be triggered, like `{`."""
 
-    more_trigger_character: Optional[Sequence[str]] = attrs.field(default=None)
+    more_trigger_character: Optional[Sequence[str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """More trigger characters."""
 
 
-@attrs.define
-class DocumentOnTypeFormattingRegistrationOptions:
+class DocumentOnTypeFormattingRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link DocumentOnTypeFormattingRequest}."""
 
-    first_trigger_character: str = attrs.field(
-        validator=attrs.validators.instance_of(str)
-    )
+    first_trigger_character: str = ...
     """A character on which formatting should be triggered, like `{`."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    more_trigger_character: Optional[Sequence[str]] = attrs.field(default=None)
+    more_trigger_character: Optional[Sequence[str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """More trigger characters."""
 
 
-@attrs.define
-class RenameParams:
+class RenameParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters of a {@link RenameRequest}."""
 
-    text_document: "TextDocumentIdentifier" = attrs.field()
-    """The document to rename."""
-
-    position: "Position" = attrs.field()
-    """The position at which this request was sent."""
-
-    new_name: str = attrs.field(validator=attrs.validators.instance_of(str))
+    new_name: str = ...
     """The new name of the symbol. If the given name is not valid the
     request must return a {@link ResponseError} with an
     appropriate message set."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    text_document: "TextDocumentIdentifier" = ...
+    """The text document."""
+
+    position: "Position" = ...
+    """The position inside the text document."""
+
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class RenameOptions:
+class RenameOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Provider options for a {@link RenameRequest}."""
 
-    prepare_provider: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    prepare_provider: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Renames should be checked and tested before being executed.
     
     @since version 3.12.0"""
     # Since: version 3.12.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class RenameRegistrationOptions:
+class RenameRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link RenameRequest}."""
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
-    prepare_provider: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    prepare_provider: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Renames should be checked and tested before being executed.
     
     @since version 3.12.0"""
     # Since: version 3.12.0
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class PrepareRenameParams:
-    text_document: "TextDocumentIdentifier" = attrs.field()
+class PrepareRenameParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    text_document: "TextDocumentIdentifier" = ...
     """The text document."""
 
-    position: "Position" = attrs.field()
+    position: "Position" = ...
     """The position inside the text document."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class ExecuteCommandParams:
+class ExecuteCommandParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters of a {@link ExecuteCommandRequest}."""
 
-    command: str = attrs.field(validator=attrs.validators.instance_of(str))
+    command: str = ...
     """The identifier of the actual command handler."""
 
-    arguments: Optional[Sequence[LSPAny]] = attrs.field(default=None)
+    arguments: Optional[Sequence[LSPAny]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Arguments that the command should be invoked with."""
 
-    work_done_token: Optional[ProgressToken] = attrs.field(default=None)
+    work_done_token: Optional[ProgressToken] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional token that a server can use to report work done progress."""
 
 
-@attrs.define
-class ExecuteCommandOptions:
+class ExecuteCommandOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The server capabilities of a {@link ExecuteCommandRequest}."""
 
-    commands: Sequence[str] = attrs.field()
+    commands: Sequence[str] = ...
     """The commands to be executed on the server"""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class ExecuteCommandRegistrationOptions:
+class ExecuteCommandRegistrationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Registration options for a {@link ExecuteCommandRequest}."""
 
-    commands: Sequence[str] = attrs.field()
+    commands: Sequence[str] = ...
     """The commands to be executed on the server"""
 
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
 
-@attrs.define
-class ApplyWorkspaceEditParams:
+class ApplyWorkspaceEditParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The parameters passed via an apply workspace edit request."""
 
-    edit: WorkspaceEdit = attrs.field()
+    edit: WorkspaceEdit = ...
     """The edits to apply."""
 
-    label: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    label: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional label of the workspace edit. This label is
     presented in the user interface for example on an undo
     stack to undo the workspace edit."""
 
-    metadata: Optional["WorkspaceEditMetadata"] = attrs.field(default=None)
+    metadata: Optional["WorkspaceEditMetadata"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Additional data about the edit.
     
     @since 3.18.0
@@ -4949,64 +4835,51 @@ class ApplyWorkspaceEditParams:
     # Proposed
 
 
-@attrs.define
-class ApplyWorkspaceEditResult:
+class ApplyWorkspaceEditResult(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The result returned from the apply workspace edit request.
-
+    
     @since 3.17 renamed from ApplyWorkspaceEditResponse"""
-
     # Since: 3.17 renamed from ApplyWorkspaceEditResponse
 
-    applied: bool = attrs.field(validator=attrs.validators.instance_of(bool))
+    applied: bool = ...
     """Indicates whether the edit was applied or not."""
 
-    failure_reason: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    failure_reason: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional textual description for why the edit was not applied.
     This may be used by the server for diagnostic logging or to provide
     a suitable error for a request that triggered the edit."""
 
-    failed_change: Optional[int] = attrs.field(
-        validator=attrs.validators.optional(validators.uinteger_validator), default=None
-    )
+    failed_change: Optional[Uinteger] = Field(default=None, exclude_if=_exclude_if_none)
     """Depending on the client's failure handling strategy `failedChange` might
     contain the index of the change that failed. This property is only available
     if the client signals a `failureHandlingStrategy` in its client capabilities."""
 
 
-@attrs.define
-class WorkDoneProgressBegin:
-    title: str = attrs.field(validator=attrs.validators.instance_of(str))
+class WorkDoneProgressBegin(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    title: str = ...
     """Mandatory title of the progress operation. Used to briefly inform about
     the kind of operation being performed.
     
     Examples: "Indexing" or "Linking dependencies"."""
 
-    kind: str = attrs.field(validator=attrs.validators.in_(["begin"]), default="begin")
+    kind: str = "begin"
 
-    cancellable: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    cancellable: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Controls if a cancel button should show to allow the user to cancel the
     long running operation. Clients that don't support cancellation are allowed
     to ignore the setting."""
 
-    message: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    message: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """Optional, more detailed associated progress message. Contains
     complementary information to the `title`.
     
     Examples: "3/25 files", "project/src/module2", "node_modules/some_dep".
     If unset, the previous progress message (if any) is still valid."""
 
-    percentage: Optional[int] = attrs.field(
-        validator=attrs.validators.optional(validators.uinteger_validator), default=None
-    )
+    percentage: Optional[Uinteger] = Field(default=None, exclude_if=_exclude_if_none)
     """Optional progress percentage to display (value 100 is considered 100%).
     If not provided infinite progress is assumed and clients are allowed
     to ignore the `percentage` value in subsequent in report notifications.
@@ -5015,34 +4888,25 @@ class WorkDoneProgressBegin:
     that are not following this rule. The value range is [0, 100]."""
 
 
-@attrs.define
-class WorkDoneProgressReport:
-    kind: str = attrs.field(
-        validator=attrs.validators.in_(["report"]), default="report"
-    )
+class WorkDoneProgressReport(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
 
-    cancellable: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    kind: str = "report"
+
+    cancellable: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Controls enablement state of a cancel button.
     
     Clients that don't support cancellation or don't support controlling the button's
     enablement state are allowed to ignore the property."""
 
-    message: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    message: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """Optional, more detailed associated progress message. Contains
     complementary information to the `title`.
     
     Examples: "3/25 files", "project/src/module2", "node_modules/some_dep".
     If unset, the previous progress message (if any) is still valid."""
 
-    percentage: Optional[int] = attrs.field(
-        validator=attrs.validators.optional(validators.uinteger_validator), default=None
-    )
+    percentage: Optional[Uinteger] = Field(default=None, exclude_if=_exclude_if_none)
     """Optional progress percentage to display (value 100 is considered 100%).
     If not provided infinite progress is assumed and clients are allowed
     to ignore the `percentage` value in subsequent in report notifications.
@@ -5051,76 +4915,77 @@ class WorkDoneProgressReport:
     that are not following this rule. The value range is [0, 100]"""
 
 
-@attrs.define
-class WorkDoneProgressEnd:
-    kind: str = attrs.field(validator=attrs.validators.in_(["end"]), default="end")
+class WorkDoneProgressEnd(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
 
-    message: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    kind: str = "end"
+
+    message: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """Optional, a final message indicating to for example indicate the outcome
     of the operation."""
 
 
-@attrs.define
-class SetTraceParams:
-    value: TraceValue = attrs.field()
+class SetTraceParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    value: TraceValue = ...
 
 
-@attrs.define
-class LogTraceParams:
-    message: str = attrs.field(validator=attrs.validators.instance_of(str))
+class LogTraceParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
 
-    verbose: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    message: str = ...
+
+    verbose: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
 
 
-@attrs.define
-class CancelParams:
-    id: Union[int, str] = attrs.field()
+class CancelParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    id: Union[Integer, str] = ...
     """The request id to cancel."""
 
 
-@attrs.define
-class ProgressParams:
-    token: ProgressToken = attrs.field()
+class ProgressParams(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    token: ProgressToken = ...
     """The progress token provided by the client or server."""
 
-    value: LSPAny = attrs.field()
+    value: LSPAny = ...
     """The progress data."""
 
 
-@attrs.define
-class LocationLink:
+class LocationLink(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents the connection of two locations. Provides additional metadata over normal {@link Location locations},
     including an origin range."""
 
-    target_uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    target_uri: str = ...
     """The target resource identifier of this link."""
 
-    target_range: "Range" = attrs.field()
+    target_range: "Range" = ...
     """The full target range of this link. If the target for example is a symbol then target range is the
     range enclosing this symbol not including leading/trailing whitespace but everything else
     like comments. This information is typically used to highlight the range in the editor."""
 
-    target_selection_range: "Range" = attrs.field()
+    target_selection_range: "Range" = ...
     """The range that should be selected and revealed when this link is being followed, e.g the name of a function.
     Must be contained by the `targetRange`. See also `DocumentSymbol#range`"""
 
-    origin_selection_range: Optional["Range"] = attrs.field(default=None)
+    origin_selection_range: Optional["Range"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Span of the origin of this link.
     
     Used as the underlined span for mouse interaction. Defaults to the word range at
     the definition position."""
 
 
-@attrs.define
-class Range:
+class Range(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A range in a text document expressed as (zero-based) start and end positions.
-
+    
     If you want to specify a range that contains a line including the line ending
     character(s) then use an end position denoting the start of the next line.
     For example:
@@ -5131,10 +4996,10 @@ class Range:
     }
     ```"""
 
-    start: "Position" = attrs.field()
+    start: "Position" = ...
     """The range's start position."""
 
-    end: "Position" = attrs.field()
+    end: "Position" = ...
     """The range's end position."""
 
     def __eq__(self, o: object) -> bool:
@@ -5142,64 +5007,62 @@ class Range:
             return NotImplemented
         return (self.start == o.start) and (self.end == o.end)
 
+    def __hash__(self) -> int:
+        return hash((self.start, self.end))
+
     def __repr__(self) -> str:
         return f"{self.start!r}-{self.end!r}"
 
 
-@attrs.define
-class WorkspaceFoldersChangeEvent:
+class WorkspaceFoldersChangeEvent(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The workspace folder change event."""
 
-    added: Sequence[WorkspaceFolder] = attrs.field()
+    added: Sequence[WorkspaceFolder] = ...
     """The array of added workspace folders"""
 
-    removed: Sequence[WorkspaceFolder] = attrs.field()
+    removed: Sequence[WorkspaceFolder] = ...
     """The array of the removed workspace folders"""
 
 
-@attrs.define
-class ConfigurationItem:
-    scope_uri: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+class ConfigurationItem(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    scope_uri: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The scope to get the configuration section for."""
 
-    section: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    section: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The configuration section asked for."""
 
 
-@attrs.define
-class TextDocumentIdentifier:
+class TextDocumentIdentifier(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A literal to identify a text document in the client."""
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The text document's uri."""
 
 
-@attrs.define
-class Color:
+class Color(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents a color in RGBA space."""
 
-    red: float = attrs.field(validator=attrs.validators.instance_of(float))
+    red: float = ...
     """The red component of this color in the range [0-1]."""
 
-    green: float = attrs.field(validator=attrs.validators.instance_of(float))
+    green: float = ...
     """The green component of this color in the range [0-1]."""
 
-    blue: float = attrs.field(validator=attrs.validators.instance_of(float))
+    blue: float = ...
     """The blue component of this color in the range [0-1]."""
 
-    alpha: float = attrs.field(validator=attrs.validators.instance_of(float))
+    alpha: float = ...
     """The alpha component of this color in the range [0-1]."""
 
 
-@attrs.define
 @functools.total_ordering
-class Position:
+class Position(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Position in a text document expressed as zero-based line and character
     offset. Prior to 3.17 the offsets were always based on a UTF-16 string
     representation. So a string of the form `a𐐀b` the character offset of the
@@ -5222,18 +5085,17 @@ class Position:
     conversion from one encoding into another requires the content of the
     file / line the conversion is best done where the file is read which is
     usually on the server side.
-
+    
     Positions are line end character agnostic. So you can not specify a position
     that denotes `\r|\n` or `\n|` where `|` represents the character offset.
-
+    
     @since 3.17.0 - support for negotiated position encoding."""
-
     # Since: 3.17.0 - support for negotiated position encoding.
 
-    line: int = attrs.field(validator=validators.uinteger_validator)
+    line: Uinteger = ...
     """Line position in a document (zero-based)."""
 
-    character: int = attrs.field(validator=validators.uinteger_validator)
+    character: Uinteger = ...
     """Character offset on a line in a document (zero-based).
     
     The meaning of this offset is determined by the negotiated
@@ -5249,51 +5111,52 @@ class Position:
             return NotImplemented
         return (self.line, self.character) > (o.line, o.character)
 
+    def __hash__(self) -> int:
+        return hash((self.line, self.character))
+
     def __repr__(self) -> str:
         return f"{self.line}:{self.character}"
 
 
-@attrs.define
-class SemanticTokensEdit:
+class SemanticTokensEdit(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    start: int = attrs.field(validator=validators.uinteger_validator)
+    start: Uinteger = ...
     """The start offset of the edit."""
 
-    delete_count: int = attrs.field(validator=validators.uinteger_validator)
+    delete_count: Uinteger = ...
     """The count of elements to remove."""
 
-    data: Optional[Sequence[int]] = attrs.field(default=None)
+    data: Optional[Sequence[Uinteger]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The elements to insert."""
 
 
-@attrs.define
-class FileCreate:
+class FileCreate(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents information on a file/folder create.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """A file:// URI for the location of the file/folder being created."""
 
 
-@attrs.define
-class TextDocumentEdit:
+class TextDocumentEdit(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Describes textual changes on a text document. A TextDocumentEdit describes all changes
     on a document version Si and after they are applied move the document to version Si+1.
     So the creator of a TextDocumentEdit doesn't need to sort the array of edits or do any
     kind of ordering. However the edits must be non overlapping."""
 
-    text_document: "OptionalVersionedTextDocumentIdentifier" = attrs.field()
+    text_document: "OptionalVersionedTextDocumentIdentifier" = ...
     """The text document to change."""
 
-    edits: Sequence[Union[TextEdit, "AnnotatedTextEdit", "SnippetTextEdit"]] = (
-        attrs.field()
-    )
+    edits: Sequence[Union[TextEdit, "AnnotatedTextEdit", "SnippetTextEdit"]] = ...
     """The edits to be applied.
     
     @since 3.16.0 - support for AnnotatedTextEdit. This is guarded using a
@@ -5306,256 +5169,242 @@ class TextDocumentEdit:
     # 3.18.0 - support for SnippetTextEdit. This is guarded using a client capability.
 
 
-@attrs.define
-class ResourceOperation:
+class ResourceOperation(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A generic resource operation."""
 
-    kind: str = attrs.field(validator=attrs.validators.instance_of(str))
+    kind: str = ...
     """The resource operation kind."""
 
-    annotation_id: Optional[ChangeAnnotationIdentifier] = attrs.field(default=None)
+    annotation_id: Optional[ChangeAnnotationIdentifier] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional annotation identifier describing the operation.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
 
-@attrs.define
-class CreateFile:
+class CreateFile(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Create file operation."""
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The resource to create."""
 
-    kind: str = attrs.field(
-        validator=attrs.validators.in_(["create"]), default="create"
-    )
+    kind: str = "create"
     """A create"""
 
-    options: Optional["CreateFileOptions"] = attrs.field(default=None)
+    options: Optional["CreateFileOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Additional options"""
 
-    annotation_id: Optional[ChangeAnnotationIdentifier] = attrs.field(default=None)
+    annotation_id: Optional[ChangeAnnotationIdentifier] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional annotation identifier describing the operation.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
 
-@attrs.define
-class RenameFile:
+class RenameFile(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Rename file operation"""
 
-    old_uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    old_uri: str = ...
     """The old (existing) location."""
 
-    new_uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    new_uri: str = ...
     """The new location."""
 
-    kind: str = attrs.field(
-        validator=attrs.validators.in_(["rename"]), default="rename"
-    )
+    kind: str = "rename"
     """A rename"""
 
-    options: Optional["RenameFileOptions"] = attrs.field(default=None)
+    options: Optional["RenameFileOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Rename options."""
 
-    annotation_id: Optional[ChangeAnnotationIdentifier] = attrs.field(default=None)
+    annotation_id: Optional[ChangeAnnotationIdentifier] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional annotation identifier describing the operation.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
 
-@attrs.define
-class DeleteFile:
+class DeleteFile(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Delete file operation"""
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The file to delete."""
 
-    kind: str = attrs.field(
-        validator=attrs.validators.in_(["delete"]), default="delete"
-    )
+    kind: str = "delete"
     """A delete"""
 
-    options: Optional["DeleteFileOptions"] = attrs.field(default=None)
+    options: Optional["DeleteFileOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Delete options."""
 
-    annotation_id: Optional[ChangeAnnotationIdentifier] = attrs.field(default=None)
+    annotation_id: Optional[ChangeAnnotationIdentifier] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional annotation identifier describing the operation.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
 
-@attrs.define
-class ChangeAnnotation:
+class ChangeAnnotation(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Additional information that describes document changes.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    label: str = attrs.field(validator=attrs.validators.instance_of(str))
+    label: str = ...
     """A human-readable string describing the actual change. The string
     is rendered prominent in the user interface."""
 
-    needs_confirmation: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    needs_confirmation: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """A flag which indicates that user confirmation is needed
     before applying the change."""
 
-    description: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    description: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A human-readable string which is rendered less prominent in
     the user interface."""
 
 
-@attrs.define
-class FileOperationFilter:
+class FileOperationFilter(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A filter to describe in which file operation requests or notifications
     the server is interested in receiving.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    pattern: "FileOperationPattern" = attrs.field()
+    pattern: "FileOperationPattern" = ...
     """The actual file operation pattern."""
 
-    scheme: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    scheme: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A Uri scheme like `file` or `untitled`."""
 
 
-@attrs.define
-class FileRename:
+class FileRename(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents information on a file/folder rename.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    old_uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    old_uri: str = ...
     """A file:// URI for the original location of the file/folder being renamed."""
 
-    new_uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    new_uri: str = ...
     """A file:// URI for the new location of the file/folder being renamed."""
 
 
-@attrs.define
-class FileDelete:
+class FileDelete(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents information on a file/folder delete.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """A file:// URI for the location of the file/folder being deleted."""
 
 
-@attrs.define
-class InlineValueContext:
+class InlineValueContext(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.17.0"""
-
     # Since: 3.17.0
 
-    frame_id: int = attrs.field(validator=validators.integer_validator)
+    frame_id: Integer = ...
     """The stack frame (as a DAP Id) where the execution has stopped."""
 
-    stopped_location: Range = attrs.field()
+    stopped_location: Range = ...
     """The document range where execution has stopped.
     Typically the end position of the range denotes the line where the inline values are shown."""
 
 
-@attrs.define
-class InlineValueText:
+class InlineValueText(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Provide inline value as text.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    range: Range = attrs.field()
+    range: Range = ...
     """The document range for which the inline value applies."""
 
-    text: str = attrs.field(validator=attrs.validators.instance_of(str))
+    text: str = ...
     """The text of the inline value."""
 
 
-@attrs.define
-class InlineValueVariableLookup:
+class InlineValueVariableLookup(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Provide inline value through a variable lookup.
     If only a range is specified, the variable name will be extracted from the underlying document.
     An optional variable name can be used to override the extracted name.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    range: Range = attrs.field()
+    range: Range = ...
     """The document range for which the inline value applies.
     The range is used to extract the variable name from the underlying document."""
 
-    case_sensitive_lookup: bool = attrs.field(
-        validator=attrs.validators.instance_of(bool)
-    )
+    case_sensitive_lookup: bool = ...
     """How to perform the lookup."""
 
-    variable_name: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    variable_name: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """If specified the name of the variable to look up."""
 
 
-@attrs.define
-class InlineValueEvaluatableExpression:
+class InlineValueEvaluatableExpression(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Provide an inline value through an expression evaluation.
     If only a range is specified, the expression will be extracted from the underlying document.
     An optional expression can be used to override the extracted expression.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    range: Range = attrs.field()
+    range: Range = ...
     """The document range for which the inline value applies.
     The range is used to extract the evaluatable expression from the underlying document."""
 
-    expression: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    expression: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """If specified the expression overrides the extracted expression."""
 
 
-@attrs.define
-class InlayHintLabelPart:
+class InlayHintLabelPart(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """An inlay hint label part allows for interactive and composite labels
     of inlay hints.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    value: str = attrs.field(validator=attrs.validators.instance_of(str))
+    value: str = ...
     """The value of this label part."""
 
-    tooltip: Optional[Union[str, "MarkupContent"]] = attrs.field(default=None)
+    tooltip: Optional[Union[str, "MarkupContent"]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The tooltip text when you hover over this label part. Depending on
     the client capability `inlayHint.resolveSupport` clients might resolve
     this property late using the resolve request."""
 
-    location: Optional[Location] = attrs.field(default=None)
+    location: Optional[Location] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional source code location that represents this
     label part.
     
@@ -5568,21 +5417,21 @@ class InlayHintLabelPart:
     Depending on the client capability `inlayHint.resolveSupport` clients
     might resolve this property late using the resolve request."""
 
-    command: Optional[Command] = attrs.field(default=None)
+    command: Optional[Command] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional command for this label part.
     
     Depending on the client capability `inlayHint.resolveSupport` clients
     might resolve this property late using the resolve request."""
 
 
-@attrs.define
-class MarkupContent:
+class MarkupContent(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A `MarkupContent` literal represents a string value which content is interpreted base on its
     kind flag. Currently the protocol supports `plaintext` and `markdown` as markup kinds.
-
+    
     If the kind is `markdown` then the value can contain fenced code blocks like in GitHub issues.
     See https://help.github.com/articles/creating-and-highlighting-code-blocks/#syntax-highlighting
-
+    
     Here is an example how such a string can be constructed using JavaScript / TypeScript:
     ```ts
     let markdown: MarkdownContent = {
@@ -5596,49 +5445,44 @@ class MarkupContent:
      ].join('\n')
     };
     ```
-
+    
     *Please Note* that clients might sanitize the return markdown. A client could decide to
     remove HTML from the markdown to avoid script execution."""
 
-    kind: MarkupKind = attrs.field()
+    kind: MarkupKind = ...
     """The type of the Markup"""
 
-    value: str = attrs.field(validator=attrs.validators.instance_of(str))
+    value: str = ...
     """The content itself"""
 
 
-@attrs.define
-class FullDocumentDiagnosticReport:
+class FullDocumentDiagnosticReport(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A diagnostic report with a full set of problems.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    items: Sequence["Diagnostic"] = attrs.field()
+    items: Sequence["Diagnostic"] = ...
     """The actual items."""
 
-    kind: str = attrs.field(validator=attrs.validators.in_(["full"]), default="full")
+    kind: str = "full"
     """A full document diagnostic report."""
 
-    result_id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    result_id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional result id. If provided it will
     be sent on the next diagnostic request for the
     same document."""
 
 
-@attrs.define
-class RelatedFullDocumentDiagnosticReport:
+class RelatedFullDocumentDiagnosticReport(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A full diagnostic report with a set of related documents.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    items: Sequence["Diagnostic"] = attrs.field()
+    items: Sequence["Diagnostic"] = ...
     """The actual items."""
 
     related_documents: Optional[
@@ -5646,7 +5490,7 @@ class RelatedFullDocumentDiagnosticReport:
             str,
             Union[FullDocumentDiagnosticReport, "UnchangedDocumentDiagnosticReport"],
         ]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """Diagnostics of related documents. This information is useful
     in programming languages where code in a file A can generate
     diagnostics in a file B which A depends on. An example of
@@ -5656,49 +5500,42 @@ class RelatedFullDocumentDiagnosticReport:
     @since 3.17.0"""
     # Since: 3.17.0
 
-    kind: str = attrs.field(validator=attrs.validators.in_(["full"]), default="full")
+    kind: str = "full"
     """A full document diagnostic report."""
 
-    result_id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    result_id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional result id. If provided it will
     be sent on the next diagnostic request for the
     same document."""
 
 
-@attrs.define
-class UnchangedDocumentDiagnosticReport:
+class UnchangedDocumentDiagnosticReport(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A diagnostic report indicating that the last returned
     report is still accurate.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    result_id: str = attrs.field(validator=attrs.validators.instance_of(str))
+    result_id: str = ...
     """A result id which will be sent on the next
     diagnostic request for the same document."""
 
-    kind: str = attrs.field(
-        validator=attrs.validators.in_(["unchanged"]), default="unchanged"
-    )
+    kind: str = "unchanged"
     """A document diagnostic report indicating
     no changes to the last result. A server can
     only return `unchanged` if result ids are
     provided."""
 
 
-@attrs.define
-class RelatedUnchangedDocumentDiagnosticReport:
+class RelatedUnchangedDocumentDiagnosticReport(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """An unchanged diagnostic report with a set of related documents.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    result_id: str = attrs.field(validator=attrs.validators.instance_of(str))
+    result_id: str = ...
     """A result id which will be sent on the next
     diagnostic request for the same document."""
 
@@ -5706,7 +5543,7 @@ class RelatedUnchangedDocumentDiagnosticReport:
         Mapping[
             str, Union[FullDocumentDiagnosticReport, UnchangedDocumentDiagnosticReport]
         ]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """Diagnostics of related documents. This information is useful
     in programming languages where code in a file A can generate
     diagnostics in a file B which A depends on. An example of
@@ -5716,200 +5553,193 @@ class RelatedUnchangedDocumentDiagnosticReport:
     @since 3.17.0"""
     # Since: 3.17.0
 
-    kind: str = attrs.field(
-        validator=attrs.validators.in_(["unchanged"]), default="unchanged"
-    )
+    kind: str = "unchanged"
     """A document diagnostic report indicating
     no changes to the last result. A server can
     only return `unchanged` if result ids are
     provided."""
 
 
-@attrs.define
-class PreviousResultId:
+class PreviousResultId(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A previous result id in a workspace pull request.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The URI for which the client knowns a
     result id."""
 
-    value: str = attrs.field(validator=attrs.validators.instance_of(str))
+    value: str = ...
     """The value of the previous result id."""
 
 
-@attrs.define
-class NotebookDocument:
+class NotebookDocument(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A notebook document.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The notebook document's uri."""
 
-    notebook_type: str = attrs.field(validator=attrs.validators.instance_of(str))
+    notebook_type: str = ...
     """The type of the notebook."""
 
-    version: int = attrs.field(validator=validators.integer_validator)
+    version: Integer = ...
     """The version number of this document (it will increase after each
     change, including undo/redo)."""
 
-    cells: Sequence["NotebookCell"] = attrs.field()
+    cells: Sequence["NotebookCell"] = ...
     """The cells of a notebook."""
 
-    metadata: Optional[LSPObject] = attrs.field(default=None)
+    metadata: Optional[LSPObject] = Field(default=None, exclude_if=_exclude_if_none)
     """Additional metadata stored with the notebook
     document.
     
     Note: should always be an object literal (e.g. LSPObject)"""
 
 
-@attrs.define
-class TextDocumentItem:
+class TextDocumentItem(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """An item to transfer a text document from the client to the
     server."""
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The text document's uri."""
 
-    language_id: Union[LanguageKind, str] = attrs.field()
+    language_id: Union[LanguageKind, str] = ...
     """The text document's language identifier."""
 
-    version: int = attrs.field(validator=validators.integer_validator)
+    version: Integer = ...
     """The version number of this document (it will increase after each
     change, including undo/redo)."""
 
-    text: str = attrs.field(validator=attrs.validators.instance_of(str))
+    text: str = ...
     """The content of the opened text document."""
 
 
-@attrs.define
-class VersionedNotebookDocumentIdentifier:
+class VersionedNotebookDocumentIdentifier(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A versioned notebook document identifier.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    version: int = attrs.field(validator=validators.integer_validator)
+    version: Integer = ...
     """The version number of this notebook document."""
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The notebook document's uri."""
 
 
-@attrs.define
-class NotebookDocumentChangeEvent:
+class NotebookDocumentChangeEvent(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A change event for a notebook document.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    metadata: Optional[LSPObject] = attrs.field(default=None)
+    metadata: Optional[LSPObject] = Field(default=None, exclude_if=_exclude_if_none)
     """The changed meta data if any.
     
     Note: should always be an object literal (e.g. LSPObject)"""
 
-    cells: Optional["NotebookDocumentCellChanges"] = attrs.field(default=None)
+    cells: Optional["NotebookDocumentCellChanges"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Changes to cells"""
 
 
-@attrs.define
-class NotebookDocumentIdentifier:
+class NotebookDocumentIdentifier(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A literal to identify a notebook document in the client.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The notebook document's uri."""
 
 
-@attrs.define
-class InlineCompletionContext:
+class InlineCompletionContext(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Provides information about the context in which an inline completion was requested.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    trigger_kind: InlineCompletionTriggerKind = attrs.field()
+    trigger_kind: InlineCompletionTriggerKind = ...
     """Describes how the inline completion was triggered."""
 
-    selected_completion_info: Optional["SelectedCompletionInfo"] = attrs.field(
-        default=None
+    selected_completion_info: Optional["SelectedCompletionInfo"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Provides information about the currently selected item in the autocomplete widget if it is visible."""
 
 
-@attrs.define
-class StringValue:
+class StringValue(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A string value used as a snippet is a template which allows to insert text
     and to control the editor cursor when insertion happens.
-
+    
     A snippet can define tab stops and placeholders with `$1`, `$2`
     and `${3:foo}`. `$0` defines the final tab stop, it defaults to
     the end of the snippet. Variables are defined with `$name` and
     `${name:default value}`.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    value: str = attrs.field(validator=attrs.validators.instance_of(str))
+    value: str = ...
     """The snippet string."""
 
-    kind: str = attrs.field(
-        validator=attrs.validators.in_(["snippet"]), default="snippet"
-    )
+    kind: str = "snippet"
     """The kind of string value."""
 
 
-@attrs.define
-class Registration:
+class Registration(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """General parameters to register for a notification or to register a provider."""
 
-    id: str = attrs.field(validator=attrs.validators.instance_of(str))
+    id: str = ...
     """The id used to register the request. The id can be used to deregister
     the request again."""
 
-    method: str = attrs.field(validator=attrs.validators.instance_of(str))
+    method: str = ...
     """The method / capability to register for."""
 
-    register_options: Optional[LSPAny] = attrs.field(default=None)
+    register_options: Optional[LSPAny] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Options necessary for the registration."""
 
 
-@attrs.define
-class Unregistration:
+class Unregistration(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """General parameters to unregister a request or notification."""
 
-    id: str = attrs.field(validator=attrs.validators.instance_of(str))
+    id: str = ...
     """The id used to unregister the request or notification. Usually an id
     provided during the register request."""
 
-    method: str = attrs.field(validator=attrs.validators.instance_of(str))
+    method: str = ...
     """The method to unregister for."""
 
 
-@attrs.define
-class ServerCapabilities:
+class ServerCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Defines the capabilities provided by a language
     server."""
 
-    position_encoding: Optional[Union[PositionEncodingKind, str]] = attrs.field(
-        default=None
+    position_encoding: Optional[Union[PositionEncodingKind, str]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The position encoding the server picked from the encodings offered
     by the client via the client capability `general.positionEncodings`.
@@ -5924,124 +5754,136 @@ class ServerCapabilities:
 
     text_document_sync: Optional[
         Union["TextDocumentSyncOptions", TextDocumentSyncKind]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """Defines how text documents are synced. Is either a detailed structure
     defining each notification or for backwards compatibility the
     TextDocumentSyncKind number."""
 
     notebook_document_sync: Optional[
         Union[NotebookDocumentSyncOptions, NotebookDocumentSyncRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """Defines how notebook documents are synced.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    completion_provider: Optional[CompletionOptions] = attrs.field(default=None)
+    completion_provider: Optional[CompletionOptions] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server provides completion support."""
 
-    hover_provider: Optional[Union[bool, HoverOptions]] = attrs.field(default=None)
+    hover_provider: Optional[Union[bool, HoverOptions]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server provides hover support."""
 
-    signature_help_provider: Optional[SignatureHelpOptions] = attrs.field(default=None)
+    signature_help_provider: Optional[SignatureHelpOptions] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server provides signature help support."""
 
     declaration_provider: Optional[
         Union[bool, DeclarationOptions, DeclarationRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides Goto Declaration support."""
 
-    definition_provider: Optional[Union[bool, DefinitionOptions]] = attrs.field(
-        default=None
+    definition_provider: Optional[Union[bool, DefinitionOptions]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The server provides goto definition support."""
 
     type_definition_provider: Optional[
         Union[bool, TypeDefinitionOptions, TypeDefinitionRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides Goto Type Definition support."""
 
     implementation_provider: Optional[
         Union[bool, ImplementationOptions, ImplementationRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides Goto Implementation support."""
 
-    references_provider: Optional[Union[bool, ReferenceOptions]] = attrs.field(
-        default=None
+    references_provider: Optional[Union[bool, ReferenceOptions]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The server provides find references support."""
 
     document_highlight_provider: Optional[Union[bool, DocumentHighlightOptions]] = (
-        attrs.field(default=None)
+        Field(default=None, exclude_if=_exclude_if_none)
     )
     """The server provides document highlight support."""
 
-    document_symbol_provider: Optional[Union[bool, DocumentSymbolOptions]] = (
-        attrs.field(default=None)
+    document_symbol_provider: Optional[Union[bool, DocumentSymbolOptions]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The server provides document symbol support."""
 
-    code_action_provider: Optional[Union[bool, CodeActionOptions]] = attrs.field(
-        default=None
+    code_action_provider: Optional[Union[bool, CodeActionOptions]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The server provides code actions. CodeActionOptions may only be
     specified if the client states that it supports
     `codeActionLiteralSupport` in its initial `initialize` request."""
 
-    code_lens_provider: Optional[CodeLensOptions] = attrs.field(default=None)
+    code_lens_provider: Optional[CodeLensOptions] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server provides code lens."""
 
-    document_link_provider: Optional[DocumentLinkOptions] = attrs.field(default=None)
+    document_link_provider: Optional[DocumentLinkOptions] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server provides document link support."""
 
     color_provider: Optional[
         Union[bool, DocumentColorOptions, DocumentColorRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides color provider support."""
 
-    workspace_symbol_provider: Optional[Union[bool, WorkspaceSymbolOptions]] = (
-        attrs.field(default=None)
+    workspace_symbol_provider: Optional[Union[bool, WorkspaceSymbolOptions]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The server provides workspace symbol support."""
 
     document_formatting_provider: Optional[Union[bool, DocumentFormattingOptions]] = (
-        attrs.field(default=None)
+        Field(default=None, exclude_if=_exclude_if_none)
     )
     """The server provides document formatting."""
 
     document_range_formatting_provider: Optional[
         Union[bool, DocumentRangeFormattingOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides document range formatting."""
 
     document_on_type_formatting_provider: Optional[DocumentOnTypeFormattingOptions] = (
-        attrs.field(default=None)
+        Field(default=None, exclude_if=_exclude_if_none)
     )
     """The server provides document formatting on typing."""
 
-    rename_provider: Optional[Union[bool, RenameOptions]] = attrs.field(default=None)
+    rename_provider: Optional[Union[bool, RenameOptions]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server provides rename support. RenameOptions may only be
     specified if the client states that it supports
     `prepareSupport` in its initial `initialize` request."""
 
     folding_range_provider: Optional[
         Union[bool, FoldingRangeOptions, FoldingRangeRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides folding provider support."""
 
     selection_range_provider: Optional[
         Union[bool, SelectionRangeOptions, SelectionRangeRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides selection range support."""
 
-    execute_command_provider: Optional[ExecuteCommandOptions] = attrs.field(
-        default=None
+    execute_command_provider: Optional[ExecuteCommandOptions] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The server provides execute command support."""
 
     call_hierarchy_provider: Optional[
         Union[bool, CallHierarchyOptions, CallHierarchyRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides call hierarchy support.
     
     @since 3.16.0"""
@@ -6049,7 +5891,7 @@ class ServerCapabilities:
 
     linked_editing_range_provider: Optional[
         Union[bool, LinkedEditingRangeOptions, LinkedEditingRangeRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides linked editing range support.
     
     @since 3.16.0"""
@@ -6057,7 +5899,7 @@ class ServerCapabilities:
 
     semantic_tokens_provider: Optional[
         Union[SemanticTokensOptions, SemanticTokensRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides semantic tokens support.
     
     @since 3.16.0"""
@@ -6065,7 +5907,7 @@ class ServerCapabilities:
 
     moniker_provider: Optional[
         Union[bool, MonikerOptions, MonikerRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides moniker support.
     
     @since 3.16.0"""
@@ -6073,7 +5915,7 @@ class ServerCapabilities:
 
     type_hierarchy_provider: Optional[
         Union[bool, TypeHierarchyOptions, TypeHierarchyRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides type hierarchy support.
     
     @since 3.17.0"""
@@ -6081,7 +5923,7 @@ class ServerCapabilities:
 
     inline_value_provider: Optional[
         Union[bool, InlineValueOptions, InlineValueRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides inline values.
     
     @since 3.17.0"""
@@ -6089,7 +5931,7 @@ class ServerCapabilities:
 
     inlay_hint_provider: Optional[
         Union[bool, InlayHintOptions, InlayHintRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server provides inlay hints.
     
     @since 3.17.0"""
@@ -6097,14 +5939,14 @@ class ServerCapabilities:
 
     diagnostic_provider: Optional[
         Union[DiagnosticOptions, DiagnosticRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server has support for pull model diagnostics.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    inline_completion_provider: Optional[Union[bool, InlineCompletionOptions]] = (
-        attrs.field(default=None)
+    inline_completion_provider: Optional[Union[bool, InlineCompletionOptions]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Inline completion options used during static registration.
     
@@ -6113,117 +5955,123 @@ class ServerCapabilities:
     # Since: 3.18.0
     # Proposed
 
-    workspace: Optional["WorkspaceOptions"] = attrs.field(default=None)
+    workspace: Optional["WorkspaceOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Workspace specific server capabilities."""
 
-    experimental: Optional[LSPAny] = attrs.field(default=None)
+    experimental: Optional[LSPAny] = Field(default=None, exclude_if=_exclude_if_none)
     """Experimental server capabilities."""
 
 
-@attrs.define
-class ServerInfo:
+class ServerInfo(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Information about the server
-
+    
     @since 3.15.0
     @since 3.18.0 ServerInfo type name added."""
-
     # Since:
     # 3.15.0
     # 3.18.0 ServerInfo type name added.
 
-    name: str = attrs.field(validator=attrs.validators.instance_of(str))
+    name: str = ...
     """The name of the server as defined by the server."""
 
-    version: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    version: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The server's version as defined by the server."""
 
 
-@attrs.define
-class VersionedTextDocumentIdentifier:
+class VersionedTextDocumentIdentifier(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A text document identifier to denote a specific version of a text document."""
 
-    version: int = attrs.field(validator=validators.integer_validator)
+    version: Integer = ...
     """The version number of this document."""
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The text document's uri."""
 
 
-@attrs.define
-class FileEvent:
+class FileEvent(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """An event describing a file change."""
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The file's uri."""
 
-    type: FileChangeType = attrs.field()
+    type: FileChangeType = ...
     """The change type."""
 
 
-@attrs.define
-class FileSystemWatcher:
-    glob_pattern: GlobPattern = attrs.field()
+class FileSystemWatcher(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    glob_pattern: GlobPattern = ...
     """The glob pattern to watch. See {@link GlobPattern glob pattern} for more detail.
     
     @since 3.17.0 support for relative patterns."""
     # Since: 3.17.0 support for relative patterns.
 
-    kind: Optional[Union[WatchKind, int]] = attrs.field(default=None)
+    kind: Optional[Union[WatchKind, int]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The kind of events of interest. If omitted it defaults
     to WatchKind.Create | WatchKind.Change | WatchKind.Delete
     which is 7."""
 
 
-@attrs.define
-class Diagnostic:
+class Diagnostic(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents a diagnostic, such as a compiler error or warning. Diagnostic objects
     are only valid in the scope of a resource."""
 
-    range: Range = attrs.field()
+    range: Range = ...
     """The range at which the message applies"""
 
-    message: str = attrs.field(validator=attrs.validators.instance_of(str))
+    message: str = ...
     """The diagnostic's message. It usually appears in the user interface"""
 
-    severity: Optional[DiagnosticSeverity] = attrs.field(default=None)
+    severity: Optional[DiagnosticSeverity] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The diagnostic's severity. To avoid interpretation mismatches when a
     server is used with different clients it is highly recommended that servers
     always provide a severity value."""
 
-    code: Optional[Union[int, str]] = attrs.field(default=None)
+    code: Optional[Union[Integer, str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The diagnostic's code, which usually appear in the user interface."""
 
-    code_description: Optional["CodeDescription"] = attrs.field(default=None)
+    code_description: Optional["CodeDescription"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """An optional property to describe the error code.
     Requires the code field (above) to be present/not null.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    source: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    source: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A human-readable string describing the source of this
     diagnostic, e.g. 'typescript' or 'super lint'. It usually
     appears in the user interface."""
 
-    tags: Optional[Sequence[DiagnosticTag]] = attrs.field(default=None)
+    tags: Optional[Sequence[DiagnosticTag]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Additional metadata about the diagnostic.
     
     @since 3.15.0"""
     # Since: 3.15.0
 
-    related_information: Optional[Sequence["DiagnosticRelatedInformation"]] = (
-        attrs.field(default=None)
+    related_information: Optional[Sequence["DiagnosticRelatedInformation"]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """An array of related diagnostic information, e.g. when symbol-names within
     a scope collide all definitions can be marked via this property."""
 
-    data: Optional[LSPAny] = attrs.field(default=None)
+    data: Optional[LSPAny] = Field(default=None, exclude_if=_exclude_if_none)
     """A data entry field that is preserved between a `textDocument/publishDiagnostics`
     notification and `textDocument/codeAction` request.
     
@@ -6231,138 +6079,133 @@ class Diagnostic:
     # Since: 3.16.0
 
 
-@attrs.define
-class CompletionContext:
+class CompletionContext(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Contains additional information about the context in which a completion request is triggered."""
 
-    trigger_kind: CompletionTriggerKind = attrs.field()
+    trigger_kind: CompletionTriggerKind = ...
     """How the completion was triggered."""
 
-    trigger_character: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    trigger_character: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The trigger character (a single character) that has trigger code complete.
     Is undefined if `triggerKind !== CompletionTriggerKind.TriggerCharacter`"""
 
 
-@attrs.define
-class CompletionItemLabelDetails:
+class CompletionItemLabelDetails(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Additional details for a completion item label.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    detail: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    detail: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional string which is rendered less prominently directly after {@link CompletionItem.label label},
     without any spacing. Should be used for function signatures and type annotations."""
 
-    description: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    description: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional string which is rendered less prominently after {@link CompletionItem.detail}. Should be used
     for fully qualified names and file paths."""
 
 
-@attrs.define
-class InsertReplaceEdit:
+class InsertReplaceEdit(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A special text edit to provide an insert and a replace operation.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    new_text: str = attrs.field(validator=attrs.validators.instance_of(str))
+    new_text: str = ...
     """The string to be inserted."""
 
-    insert: Range = attrs.field()
+    insert: Range = ...
     """The range if the insert is requested"""
 
-    replace: Range = attrs.field()
+    replace: Range = ...
     """The range if the replace is requested."""
 
 
-@attrs.define
-class CompletionItemDefaults:
+class CompletionItemDefaults(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """In many cases the items of an actual completion result share the same
     value for properties like `commitCharacters` or the range of a text
     edit. A completion list can therefore define item defaults which will
     be used if a completion item itself doesn't specify the value.
-
+    
     If a completion list specifies a default value and a completion item
     also specifies a corresponding value, the rules for combining these are
     defined by `applyKinds` (if the client supports it), defaulting to
     ApplyKind.Replace.
-
+    
     Servers are only allowed to return default values if the client
     signals support for this via the `completionList.itemDefaults`
     capability.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    commit_characters: Optional[Sequence[str]] = attrs.field(default=None)
+    commit_characters: Optional[Sequence[str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """A default commit character set.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    edit_range: Optional[Union[Range, "EditRangeWithInsertReplace"]] = attrs.field(
-        default=None
+    edit_range: Optional[Union[Range, "EditRangeWithInsertReplace"]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """A default edit range.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    insert_text_format: Optional[InsertTextFormat] = attrs.field(default=None)
+    insert_text_format: Optional[InsertTextFormat] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """A default insert text format.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    insert_text_mode: Optional[InsertTextMode] = attrs.field(default=None)
+    insert_text_mode: Optional[InsertTextMode] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """A default insert text mode.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    data: Optional[LSPAny] = attrs.field(default=None)
+    data: Optional[LSPAny] = Field(default=None, exclude_if=_exclude_if_none)
     """A default data value.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
 
-@attrs.define
-class CompletionItemApplyKinds:
+class CompletionItemApplyKinds(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Specifies how fields from a completion item should be combined with those
     from `completionList.itemDefaults`.
-
+    
     If unspecified, all fields will be treated as ApplyKind.Replace.
-
+    
     If a field's value is ApplyKind.Replace, the value from a completion item (if
     provided and not `null`) will always be used instead of the value from
     `completionItem.itemDefaults`.
-
+    
     If a field's value is ApplyKind.Merge, the values will be merged using the rules
     defined against each field below.
-
+    
     Servers are only allowed to return `applyKind` if the client
     signals support for this via the `completionList.applyKindSupport`
     capability.
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    commit_characters: Optional[ApplyKind] = attrs.field(default=None)
+    commit_characters: Optional[ApplyKind] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Specifies whether commitCharacters on a completion will replace or be
     merged with those in `completionList.itemDefaults.commitCharacters`.
     
@@ -6380,7 +6223,7 @@ class CompletionItemApplyKinds:
     @since 3.18.0"""
     # Since: 3.18.0
 
-    data: Optional[ApplyKind] = attrs.field(default=None)
+    data: Optional[ApplyKind] = Field(default=None, exclude_if=_exclude_if_none)
     """Specifies whether the `data` field on a completion will replace or
     be merged with data from `completionList.itemDefaults.data`.
     
@@ -6406,56 +6249,58 @@ class CompletionItemApplyKinds:
     # Since: 3.18.0
 
 
-@attrs.define
-class SignatureHelpContext:
+class SignatureHelpContext(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Additional information about the context in which a signature help request was triggered.
-
+    
     @since 3.15.0"""
-
     # Since: 3.15.0
 
-    trigger_kind: SignatureHelpTriggerKind = attrs.field()
+    trigger_kind: SignatureHelpTriggerKind = ...
     """Action that caused signature help to be triggered."""
 
-    is_retrigger: bool = attrs.field(validator=attrs.validators.instance_of(bool))
+    is_retrigger: bool = ...
     """`true` if signature help was already showing when it was triggered.
     
     Retriggers occurs when the signature help is already active and can be caused by actions such as
     typing a trigger character, a cursor move, or document content changes."""
 
-    trigger_character: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    trigger_character: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """Character that caused signature help to be triggered.
     
     This is undefined when `triggerKind !== SignatureHelpTriggerKind.TriggerCharacter`"""
 
-    active_signature_help: Optional[SignatureHelp] = attrs.field(default=None)
+    active_signature_help: Optional[SignatureHelp] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The currently active `SignatureHelp`.
     
     The `activeSignatureHelp` has its `SignatureHelp.activeSignature` field updated based on
     the user navigating through available signatures."""
 
 
-@attrs.define
-class SignatureInformation:
+class SignatureInformation(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents the signature of something callable. A signature
     can have a label, like a function-name, a doc-comment, and
     a set of parameters."""
 
-    label: str = attrs.field(validator=attrs.validators.instance_of(str))
+    label: str = ...
     """The label of this signature. Will be shown in
     the UI."""
 
-    documentation: Optional[Union[str, MarkupContent]] = attrs.field(default=None)
+    documentation: Optional[Union[str, MarkupContent]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The human-readable doc-comment of this signature. Will be shown
     in the UI but can be omitted."""
 
-    parameters: Optional[Sequence["ParameterInformation"]] = attrs.field(default=None)
+    parameters: Optional[Sequence["ParameterInformation"]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The parameters of this signature."""
 
-    active_parameter: Optional[Union[int, None]] = attrs.field(default=None)
+    active_parameter: Optional[Union[Uinteger, None]] = None
     """The index of the active parameter.
     
     If `null`, no parameter of the signature is active (for example a named
@@ -6470,98 +6315,95 @@ class SignatureInformation:
     # Since: 3.16.0
 
 
-@attrs.define
-class ReferenceContext:
+class ReferenceContext(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Value-object that contains additional information when
     requesting references."""
 
-    include_declaration: bool = attrs.field(
-        validator=attrs.validators.instance_of(bool)
-    )
+    include_declaration: bool = ...
     """Include the declaration of the current symbol."""
 
 
-@attrs.define
-class CodeActionContext:
+class CodeActionContext(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Contains additional diagnostic information about the context in which
     a {@link CodeActionProvider.provideCodeActions code action} is run."""
 
-    diagnostics: Sequence[Diagnostic] = attrs.field()
+    diagnostics: Sequence[Diagnostic] = ...
     """An array of diagnostics known on the client side overlapping the range provided to the
     `textDocument/codeAction` request. They are provided so that the server knows which
     errors are currently presented to the user for the given range. There is no guarantee
     that these accurately reflect the error state of the resource. The primary parameter
     to compute code actions is the provided range."""
 
-    only: Optional[Sequence[Union[CodeActionKind, str]]] = attrs.field(default=None)
+    only: Optional[Sequence[Union[CodeActionKind, str]]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Requested kind of actions to return.
     
     Actions not of this kind are filtered out by the client before being shown. So servers
     can omit computing them."""
 
-    trigger_kind: Optional[CodeActionTriggerKind] = attrs.field(default=None)
+    trigger_kind: Optional[CodeActionTriggerKind] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The reason why code actions were requested.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
 
-@attrs.define
-class CodeActionDisabled:
+class CodeActionDisabled(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Captures why the code action is currently disabled.
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    reason: str = attrs.field(validator=attrs.validators.instance_of(str))
+    reason: str = ...
     """Human readable description of why the code action is currently disabled.
     
     This is displayed in the code actions UI."""
 
 
-@attrs.define
-class LocationUriOnly:
+class LocationUriOnly(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Location with only uri and does not include range.
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
 
 
-@attrs.define
-class FormattingOptions:
+class FormattingOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Value-object describing what options formatting should use."""
 
-    tab_size: int = attrs.field(validator=validators.uinteger_validator)
+    tab_size: Uinteger = ...
     """Size of a tab in spaces."""
 
-    insert_spaces: bool = attrs.field(validator=attrs.validators.instance_of(bool))
+    insert_spaces: bool = ...
     """Prefer spaces over tabs."""
 
-    trim_trailing_whitespace: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    trim_trailing_whitespace: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Trim trailing whitespace on a line.
     
     @since 3.15.0"""
     # Since: 3.15.0
 
-    insert_final_newline: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    insert_final_newline: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Insert a newline character at the end of the file if one does not exist.
     
     @since 3.15.0"""
     # Since: 3.15.0
 
-    trim_final_newlines: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    trim_final_newlines: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Trim all newlines after the final newline at the end of the file.
     
@@ -6569,79 +6411,68 @@ class FormattingOptions:
     # Since: 3.15.0
 
 
-@attrs.define
-class PrepareRenamePlaceholder:
+class PrepareRenamePlaceholder(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    range: Range = attrs.field()
+    range: Range = ...
 
-    placeholder: str = attrs.field(validator=attrs.validators.instance_of(str))
+    placeholder: str = ...
 
 
-@attrs.define
-class PrepareRenameDefaultBehavior:
+class PrepareRenameDefaultBehavior(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    default_behavior: bool = attrs.field(validator=attrs.validators.instance_of(bool))
+    default_behavior: bool = ...
 
 
-@attrs.define
-class WorkspaceEditMetadata:
+class WorkspaceEditMetadata(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Additional data about a workspace edit.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    is_refactoring: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    is_refactoring: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Signal to the editor that this edit is a refactoring."""
 
 
-@attrs.define
-class SemanticTokensLegend:
+class SemanticTokensLegend(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    token_types: Sequence[str] = attrs.field()
+    token_types: Sequence[str] = ...
     """The token types a server uses."""
 
-    token_modifiers: Sequence[str] = attrs.field()
+    token_modifiers: Sequence[str] = ...
     """The token modifiers a server uses."""
 
 
-@attrs.define
-class SemanticTokensFullDelta:
+class SemanticTokensFullDelta(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Semantic tokens options to support deltas for full documents
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    delta: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    delta: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The server supports deltas for full documents."""
 
 
-@attrs.define
-class OptionalVersionedTextDocumentIdentifier:
+class OptionalVersionedTextDocumentIdentifier(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A text document identifier to optionally denote a specific version of a text document."""
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The text document's uri."""
 
-    version: Optional[Union[int, None]] = attrs.field(default=None)
+    version: Optional[Union[Integer, None]] = None
     """The version number of this document. If a versioned text document identifier
     is sent from the server to the client and the file is not open in the editor
     (the server has not received an open notification before) the server can send
@@ -6649,107 +6480,90 @@ class OptionalVersionedTextDocumentIdentifier:
     truth (as specified with document content ownership)."""
 
 
-@attrs.define
-class AnnotatedTextEdit:
+class AnnotatedTextEdit(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A special text edit with an additional change annotation.
-
+    
     @since 3.16.0."""
-
     # Since: 3.16.0.
 
-    annotation_id: ChangeAnnotationIdentifier = attrs.field()
+    annotation_id: ChangeAnnotationIdentifier = ...
     """The actual identifier of the change annotation"""
 
-    range: Range = attrs.field()
+    range: Range = ...
     """The range of the text document to be manipulated. To insert
     text into a document create a range where start === end."""
 
-    new_text: str = attrs.field(validator=attrs.validators.instance_of(str))
+    new_text: str = ...
     """The string to be inserted. For delete operations use an
     empty string."""
 
 
-@attrs.define
-class SnippetTextEdit:
+class SnippetTextEdit(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """An interactive text edit.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    range: Range = attrs.field()
+    range: Range = ...
     """The range of the text document to be manipulated."""
 
-    snippet: StringValue = attrs.field()
+    snippet: StringValue = ...
     """The snippet to be inserted."""
 
-    annotation_id: Optional[ChangeAnnotationIdentifier] = attrs.field(default=None)
+    annotation_id: Optional[ChangeAnnotationIdentifier] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The actual identifier of the snippet edit."""
 
 
-@attrs.define
-class CreateFileOptions:
+class CreateFileOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Options to create a file."""
 
-    overwrite: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    overwrite: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Overwrite existing file. Overwrite wins over `ignoreIfExists`"""
 
-    ignore_if_exists: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    ignore_if_exists: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Ignore if exists."""
 
 
-@attrs.define
-class RenameFileOptions:
+class RenameFileOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Rename file options"""
 
-    overwrite: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    overwrite: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Overwrite target if existing. Overwrite wins over `ignoreIfExists`"""
 
-    ignore_if_exists: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    ignore_if_exists: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Ignores if target exists."""
 
 
-@attrs.define
-class DeleteFileOptions:
+class DeleteFileOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Delete file options"""
 
-    recursive: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    recursive: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Delete the content recursively if a folder is denoted."""
 
-    ignore_if_not_exists: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    ignore_if_not_exists: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Ignore the operation if the file doesn't exist."""
 
 
-@attrs.define
-class FileOperationPattern:
+class FileOperationPattern(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A pattern to describe in which file operation requests or notifications
     the server is interested in receiving.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    glob: str = attrs.field(validator=attrs.validators.instance_of(str))
+    glob: str = ...
     """The glob pattern to match. Glob patterns can have the following syntax:
     - `*` to match one or more characters in a path segment
     - `?` to match on one character in a path segment
@@ -6758,276 +6572,277 @@ class FileOperationPattern:
     - `[]` to declare a range of characters to match in a path segment (e.g., `example.[0-9]` to match on `example.0`, `example.1`, …)
     - `[!...]` to negate a range of characters to match in a path segment (e.g., `example.[!0-9]` to match on `example.a`, `example.b`, but not `example.0`)"""
 
-    matches: Optional[FileOperationPatternKind] = attrs.field(default=None)
+    matches: Optional[FileOperationPatternKind] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Whether to match files or folders with this pattern.
     
     Matches both if undefined."""
 
-    options: Optional["FileOperationPatternOptions"] = attrs.field(default=None)
+    options: Optional["FileOperationPatternOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Additional options used during matching."""
 
 
-@attrs.define
-class WorkspaceFullDocumentDiagnosticReport:
+class WorkspaceFullDocumentDiagnosticReport(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A full document diagnostic report for a workspace diagnostic result.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The URI for which diagnostic information is reported."""
 
-    items: Sequence[Diagnostic] = attrs.field()
+    items: Sequence[Diagnostic] = ...
     """The actual items."""
 
-    version: Optional[Union[int, None]] = attrs.field(default=None)
+    version: Optional[Union[Integer, None]] = None
     """The version number for which the diagnostics are reported.
     If the document is not marked as open `null` can be provided."""
 
-    kind: str = attrs.field(validator=attrs.validators.in_(["full"]), default="full")
+    kind: str = "full"
     """A full document diagnostic report."""
 
-    result_id: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    result_id: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """An optional result id. If provided it will
     be sent on the next diagnostic request for the
     same document."""
 
 
-@attrs.define
-class WorkspaceUnchangedDocumentDiagnosticReport:
+class WorkspaceUnchangedDocumentDiagnosticReport(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """An unchanged document diagnostic report for a workspace diagnostic result.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    uri: str = attrs.field(validator=attrs.validators.instance_of(str))
+    uri: str = ...
     """The URI for which diagnostic information is reported."""
 
-    result_id: str = attrs.field(validator=attrs.validators.instance_of(str))
+    result_id: str = ...
     """A result id which will be sent on the next
     diagnostic request for the same document."""
 
-    version: Optional[Union[int, None]] = attrs.field(default=None)
+    version: Optional[Union[Integer, None]] = None
     """The version number for which the diagnostics are reported.
     If the document is not marked as open `null` can be provided."""
 
-    kind: str = attrs.field(
-        validator=attrs.validators.in_(["unchanged"]), default="unchanged"
-    )
+    kind: str = "unchanged"
     """A document diagnostic report indicating
     no changes to the last result. A server can
     only return `unchanged` if result ids are
     provided."""
 
 
-@attrs.define
-class NotebookCell:
+class NotebookCell(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A notebook cell.
-
+    
     A cell's document URI must be unique across ALL notebook
     cells and can therefore be used to uniquely identify a
     notebook cell or the cell's text document.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    kind: NotebookCellKind = attrs.field()
+    kind: NotebookCellKind = ...
     """The cell's kind"""
 
-    document: str = attrs.field(validator=attrs.validators.instance_of(str))
+    document: str = ...
     """The URI of the cell's text document
     content."""
 
-    metadata: Optional[LSPObject] = attrs.field(default=None)
+    metadata: Optional[LSPObject] = Field(default=None, exclude_if=_exclude_if_none)
     """Additional metadata stored with the cell.
     
     Note: should always be an object literal (e.g. LSPObject)"""
 
-    execution_summary: Optional["ExecutionSummary"] = attrs.field(default=None)
+    execution_summary: Optional["ExecutionSummary"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Additional execution summary information
     if supported by the client."""
 
 
-@attrs.define
-class NotebookDocumentFilterWithNotebook:
+class NotebookDocumentFilterWithNotebook(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    notebook: Union[str, NotebookDocumentFilter] = attrs.field()
+    notebook: Union[str, NotebookDocumentFilter] = ...
     """The notebook to be synced If a string
     value is provided it matches against the
     notebook type. '*' matches every notebook."""
 
-    cells: Optional[Sequence["NotebookCellLanguage"]] = attrs.field(default=None)
+    cells: Optional[Sequence["NotebookCellLanguage"]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The cells of the matching notebook to be synced."""
 
 
-@attrs.define
-class NotebookDocumentFilterWithCells:
+class NotebookDocumentFilterWithCells(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    cells: Sequence["NotebookCellLanguage"] = attrs.field()
+    cells: Sequence["NotebookCellLanguage"] = ...
     """The cells of the matching notebook to be synced."""
 
-    notebook: Optional[Union[str, NotebookDocumentFilter]] = attrs.field(default=None)
+    notebook: Optional[Union[str, NotebookDocumentFilter]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The notebook to be synced If a string
     value is provided it matches against the
     notebook type. '*' matches every notebook."""
 
 
-@attrs.define
-class NotebookDocumentCellChanges:
+class NotebookDocumentCellChanges(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Cell changes to a notebook document.
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    structure: Optional["NotebookDocumentCellChangeStructure"] = attrs.field(
-        default=None
+    structure: Optional["NotebookDocumentCellChangeStructure"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Changes to the cell structure to add or
     remove cells."""
 
-    data: Optional[Sequence[NotebookCell]] = attrs.field(default=None)
+    data: Optional[Sequence[NotebookCell]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Changes to notebook cells properties like its
     kind, execution summary or metadata."""
 
-    text_content: Optional[Sequence["NotebookDocumentCellContentChanges"]] = (
-        attrs.field(default=None)
+    text_content: Optional[Sequence["NotebookDocumentCellContentChanges"]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Changes to the text content of notebook cells."""
 
 
-@attrs.define
-class SelectedCompletionInfo:
+class SelectedCompletionInfo(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Describes the currently selected completion item.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    range: Range = attrs.field()
+    range: Range = ...
     """The range that will be replaced if this completion item is accepted."""
 
-    text: str = attrs.field(validator=attrs.validators.instance_of(str))
+    text: str = ...
     """The text the range will be replaced with if this completion is accepted."""
 
 
-@attrs.define
-class ClientInfo:
+class ClientInfo(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Information about the client
-
+    
     @since 3.15.0
     @since 3.18.0 ClientInfo type name added."""
-
     # Since:
     # 3.15.0
     # 3.18.0 ClientInfo type name added.
 
-    name: str = attrs.field(validator=attrs.validators.instance_of(str))
+    name: str = ...
     """The name of the client as defined by the client."""
 
-    version: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    version: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The client's version as defined by the client."""
 
 
-@attrs.define
-class ClientCapabilities:
+class ClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Defines the capabilities provided by the client."""
 
-    workspace: Optional["WorkspaceClientCapabilities"] = attrs.field(default=None)
+    workspace: Optional["WorkspaceClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Workspace specific client capabilities."""
 
-    text_document: Optional["TextDocumentClientCapabilities"] = attrs.field(
-        default=None
+    text_document: Optional["TextDocumentClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Text document specific client capabilities."""
 
-    notebook_document: Optional["NotebookDocumentClientCapabilities"] = attrs.field(
-        default=None
+    notebook_document: Optional["NotebookDocumentClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the notebook document support.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    window: Optional["WindowClientCapabilities"] = attrs.field(default=None)
+    window: Optional["WindowClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Window specific client capabilities."""
 
-    general: Optional["GeneralClientCapabilities"] = attrs.field(default=None)
+    general: Optional["GeneralClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """General client capabilities.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    experimental: Optional[LSPAny] = attrs.field(default=None)
+    experimental: Optional[LSPAny] = Field(default=None, exclude_if=_exclude_if_none)
     """Experimental client capabilities."""
 
 
-@attrs.define
-class TextDocumentSyncOptions:
-    open_close: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+class TextDocumentSyncOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    open_close: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Open and close notifications are sent to the server. If omitted open close notification should not
     be sent."""
 
-    change: Optional[TextDocumentSyncKind] = attrs.field(default=None)
+    change: Optional[TextDocumentSyncKind] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Change notifications are sent to the server. See TextDocumentSyncKind.None, TextDocumentSyncKind.Full
     and TextDocumentSyncKind.Incremental. If omitted it defaults to TextDocumentSyncKind.None."""
 
-    will_save: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    will_save: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """If present will save notifications are sent to the server. If omitted the notification should not be
     sent."""
 
-    will_save_wait_until: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    will_save_wait_until: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """If present will save wait until requests are sent to the server. If omitted the request should not be
     sent."""
 
-    save: Optional[Union[bool, SaveOptions]] = attrs.field(default=None)
+    save: Optional[Union[bool, SaveOptions]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """If present save notifications are sent to the server. If omitted the notification should not be
     sent."""
 
 
-@attrs.define
-class WorkspaceOptions:
+class WorkspaceOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Defines workspace specific capabilities of the server.
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    workspace_folders: Optional["WorkspaceFoldersServerCapabilities"] = attrs.field(
-        default=None
+    workspace_folders: Optional["WorkspaceFoldersServerCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The server supports workspace folder.
     
     @since 3.6.0"""
     # Since: 3.6.0
 
-    file_operations: Optional["FileOperationOptions"] = attrs.field(default=None)
+    file_operations: Optional["FileOperationOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server is interested in notifications/requests for operations on files.
     
     @since 3.16.0"""
@@ -7035,7 +6850,7 @@ class WorkspaceOptions:
 
     text_document_content: Optional[
         Union[TextDocumentContentOptions, TextDocumentContentRegistrationOptions]
-    ] = attrs.field(default=None)
+    ] = Field(default=None, exclude_if=_exclude_if_none)
     """The server supports the `workspace/textDocumentContent` request.
     
     @since 3.18.0
@@ -7044,83 +6859,77 @@ class WorkspaceOptions:
     # Proposed
 
 
-@attrs.define
-class TextDocumentContentChangePartial:
+class TextDocumentContentChangePartial(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    range: Range = attrs.field()
+    range: Range = ...
     """The range of the document that changed."""
 
-    text: str = attrs.field(validator=attrs.validators.instance_of(str))
+    text: str = ...
     """The new text for the provided range."""
 
-    range_length: Optional[int] = attrs.field(
-        validator=attrs.validators.optional(validators.uinteger_validator), default=None
+    range_length: Optional[Uinteger] = Field(
+        default=None, exclude_if=_exclude_if_none, deprecated="use range instead."
     )
     """The optional length of the range that got replaced.
     
     @deprecated use range instead."""
 
 
-@attrs.define
-class TextDocumentContentChangeWholeDocument:
+class TextDocumentContentChangeWholeDocument(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    text: str = attrs.field(validator=attrs.validators.instance_of(str))
+    text: str = ...
     """The new text of the whole document."""
 
 
-@attrs.define
-class CodeDescription:
+class CodeDescription(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Structure to capture a description for an error code.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    href: str = attrs.field(validator=attrs.validators.instance_of(str))
+    href: str = ...
     """An URI to open with more information about the diagnostic error."""
 
 
-@attrs.define
-class DiagnosticRelatedInformation:
+class DiagnosticRelatedInformation(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents a related message and source code location for a diagnostic. This should be
     used to point to code locations that cause or related to a diagnostics, e.g when duplicating
     a symbol in a scope."""
 
-    location: Location = attrs.field()
+    location: Location = ...
     """The location of this related diagnostic information."""
 
-    message: str = attrs.field(validator=attrs.validators.instance_of(str))
+    message: str = ...
     """The message of this related diagnostic information."""
 
 
-@attrs.define
-class EditRangeWithInsertReplace:
+class EditRangeWithInsertReplace(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Edit range variant that includes ranges for insert and replace operations.
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    insert: Range = attrs.field()
+    insert: Range = ...
 
-    replace: Range = attrs.field()
+    replace: Range = ...
 
 
-@attrs.define
-class ServerCompletionItemOptions:
+class ServerCompletionItemOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    label_details_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    label_details_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The server has support for completion item label
     details (see also `CompletionItemLabelDetails`) when
@@ -7130,24 +6939,23 @@ class ServerCompletionItemOptions:
     # Since: 3.17.0
 
 
-@attrs.define
-class MarkedStringWithLanguage:
+class MarkedStringWithLanguage(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0
     @deprecated use MarkupContent instead."""
-
     # Since: 3.18.0
 
-    language: str = attrs.field(validator=attrs.validators.instance_of(str))
+    language: str = ...
 
-    value: str = attrs.field(validator=attrs.validators.instance_of(str))
+    value: str = ...
 
 
-@attrs.define
-class ParameterInformation:
+class ParameterInformation(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Represents a parameter of a callable-signature. A parameter can
     have a label and a doc-comment."""
 
-    label: Union[str, Tuple[int, int]] = attrs.field()
+    label: Union[str, Tuple[Uinteger, Uinteger]] = ...
     """The label of this parameter information.
     
     Either a string or an inclusive start and exclusive end offsets within its containing
@@ -7161,184 +6969,169 @@ class ParameterInformation:
     *Note*: a label of type string should be a substring of its containing signature label.
     Its intended use case is to highlight the parameter label part in the `SignatureInformation.label`."""
 
-    documentation: Optional[Union[str, MarkupContent]] = attrs.field(default=None)
+    documentation: Optional[Union[str, MarkupContent]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The human-readable doc-comment of this parameter. Will be shown
     in the UI but can be omitted."""
 
 
-@attrs.define
-class CodeActionKindDocumentation:
+class CodeActionKindDocumentation(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Documentation for a class of code actions.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    kind: Union[CodeActionKind, str] = attrs.field()
+    kind: Union[CodeActionKind, str] = ...
     """The kind of the code action being documented.
     
     If the kind is generic, such as `CodeActionKind.Refactor`, the documentation will be shown whenever any
     refactorings are returned. If the kind if more specific, such as `CodeActionKind.RefactorExtract`, the
     documentation will only be shown when extract refactoring code actions are returned."""
 
-    command: Command = attrs.field()
+    command: Command = ...
     """Command that is ued to display the documentation to the user.
     
     The title of this documentation code action is taken from {@linkcode Command.title}"""
 
 
-@attrs.define
-class NotebookCellTextDocumentFilter:
+class NotebookCellTextDocumentFilter(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A notebook cell text document filter denotes a cell text
     document by different properties.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    notebook: Union[str, NotebookDocumentFilter] = attrs.field()
+    notebook: Union[str, NotebookDocumentFilter] = ...
     """A filter that matches against the notebook
     containing the notebook cell. If a string
     value is provided it matches against the
     notebook type. '*' matches every notebook."""
 
-    language: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    language: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A language id like `python`.
     
     Will be matched against the language id of the
     notebook cell document. '*' matches every language."""
 
 
-@attrs.define
-class FileOperationPatternOptions:
+class FileOperationPatternOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Matching options for the file operation pattern.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    ignore_case: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    ignore_case: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The pattern should be matched ignoring casing."""
 
 
-@attrs.define
-class ExecutionSummary:
-    execution_order: int = attrs.field(validator=validators.uinteger_validator)
+class ExecutionSummary(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    execution_order: Uinteger = ...
     """A strict monotonically increasing value
     indicating the execution order of a cell
     inside a notebook."""
 
-    success: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    success: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether the execution was successful or
     not if known by the client."""
 
 
-@attrs.define
-class NotebookCellLanguage:
+class NotebookCellLanguage(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    language: str = attrs.field(validator=attrs.validators.instance_of(str))
+    language: str = ...
 
 
-@attrs.define
-class NotebookDocumentCellChangeStructure:
+class NotebookDocumentCellChangeStructure(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Structural changes to cells in a notebook document.
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    array: "NotebookCellArrayChange" = attrs.field()
+    array: "NotebookCellArrayChange" = ...
     """The change to the cell array."""
 
-    did_open: Optional[Sequence[TextDocumentItem]] = attrs.field(default=None)
+    did_open: Optional[Sequence[TextDocumentItem]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Additional opened cell text documents."""
 
-    did_close: Optional[Sequence[TextDocumentIdentifier]] = attrs.field(default=None)
+    did_close: Optional[Sequence[TextDocumentIdentifier]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Additional closed cell text documents."""
 
 
-@attrs.define
-class NotebookDocumentCellContentChanges:
+class NotebookDocumentCellContentChanges(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Content changes to a cell in a notebook document.
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    document: VersionedTextDocumentIdentifier = attrs.field()
+    document: VersionedTextDocumentIdentifier = ...
 
-    changes: Sequence[TextDocumentContentChangeEvent] = attrs.field()
+    changes: Sequence[TextDocumentContentChangeEvent] = ...
 
 
-@attrs.define
-class WorkspaceClientCapabilities:
+class WorkspaceClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Workspace specific client capabilities."""
 
-    apply_edit: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    apply_edit: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client supports applying batch edits
     to the workspace by supporting the request
     'workspace/applyEdit'"""
 
-    workspace_edit: Optional["WorkspaceEditClientCapabilities"] = attrs.field(
-        default=None
+    workspace_edit: Optional["WorkspaceEditClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to `WorkspaceEdit`s."""
 
     did_change_configuration: Optional["DidChangeConfigurationClientCapabilities"] = (
-        attrs.field(default=None)
+        Field(default=None, exclude_if=_exclude_if_none)
     )
     """Capabilities specific to the `workspace/didChangeConfiguration` notification."""
 
     did_change_watched_files: Optional["DidChangeWatchedFilesClientCapabilities"] = (
-        attrs.field(default=None)
+        Field(default=None, exclude_if=_exclude_if_none)
     )
     """Capabilities specific to the `workspace/didChangeWatchedFiles` notification."""
 
-    symbol: Optional["WorkspaceSymbolClientCapabilities"] = attrs.field(default=None)
+    symbol: Optional["WorkspaceSymbolClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Capabilities specific to the `workspace/symbol` request."""
 
-    execute_command: Optional["ExecuteCommandClientCapabilities"] = attrs.field(
-        default=None
+    execute_command: Optional["ExecuteCommandClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `workspace/executeCommand` request."""
 
-    workspace_folders: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    workspace_folders: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client has support for workspace folders.
     
     @since 3.6.0"""
     # Since: 3.6.0
 
-    configuration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    configuration: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client supports `workspace/configuration` requests.
     
     @since 3.6.0"""
     # Since: 3.6.0
 
-    semantic_tokens: Optional["SemanticTokensWorkspaceClientCapabilities"] = (
-        attrs.field(default=None)
+    semantic_tokens: Optional["SemanticTokensWorkspaceClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the semantic token requests scoped to the
     workspace.
@@ -7346,8 +7139,8 @@ class WorkspaceClientCapabilities:
     @since 3.16.0."""
     # Since: 3.16.0.
 
-    code_lens: Optional["CodeLensWorkspaceClientCapabilities"] = attrs.field(
-        default=None
+    code_lens: Optional["CodeLensWorkspaceClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the code lens requests scoped to the
     workspace.
@@ -7355,15 +7148,15 @@ class WorkspaceClientCapabilities:
     @since 3.16.0."""
     # Since: 3.16.0.
 
-    file_operations: Optional["FileOperationClientCapabilities"] = attrs.field(
-        default=None
+    file_operations: Optional["FileOperationClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The client has support for file notifications/requests for user operations on files.
     
     Since 3.16.0"""
 
-    inline_value: Optional["InlineValueWorkspaceClientCapabilities"] = attrs.field(
-        default=None
+    inline_value: Optional["InlineValueWorkspaceClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the inline values requests scoped to the
     workspace.
@@ -7371,8 +7164,8 @@ class WorkspaceClientCapabilities:
     @since 3.17.0."""
     # Since: 3.17.0.
 
-    inlay_hint: Optional["InlayHintWorkspaceClientCapabilities"] = attrs.field(
-        default=None
+    inlay_hint: Optional["InlayHintWorkspaceClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the inlay hint requests scoped to the
     workspace.
@@ -7380,8 +7173,8 @@ class WorkspaceClientCapabilities:
     @since 3.17.0."""
     # Since: 3.17.0.
 
-    diagnostics: Optional["DiagnosticWorkspaceClientCapabilities"] = attrs.field(
-        default=None
+    diagnostics: Optional["DiagnosticWorkspaceClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the diagnostic requests scoped to the
     workspace.
@@ -7389,8 +7182,8 @@ class WorkspaceClientCapabilities:
     @since 3.17.0."""
     # Since: 3.17.0.
 
-    folding_range: Optional["FoldingRangeWorkspaceClientCapabilities"] = attrs.field(
-        default=None
+    folding_range: Optional["FoldingRangeWorkspaceClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the folding range requests scoped to the workspace.
     
@@ -7399,8 +7192,8 @@ class WorkspaceClientCapabilities:
     # Since: 3.18.0
     # Proposed
 
-    text_document_content: Optional["TextDocumentContentClientCapabilities"] = (
-        attrs.field(default=None)
+    text_document_content: Optional["TextDocumentContentClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `workspace/textDocumentContent` request.
     
@@ -7410,85 +7203,99 @@ class WorkspaceClientCapabilities:
     # Proposed
 
 
-@attrs.define
-class TextDocumentClientCapabilities:
+class TextDocumentClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Text document specific client capabilities."""
 
-    synchronization: Optional["TextDocumentSyncClientCapabilities"] = attrs.field(
-        default=None
+    synchronization: Optional["TextDocumentSyncClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Defines which synchronization capabilities the client supports."""
 
-    filters: Optional["TextDocumentFilterClientCapabilities"] = attrs.field(
-        default=None
+    filters: Optional["TextDocumentFilterClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Defines which filters the client supports.
     
     @since 3.18.0"""
     # Since: 3.18.0
 
-    completion: Optional["CompletionClientCapabilities"] = attrs.field(default=None)
+    completion: Optional["CompletionClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Capabilities specific to the `textDocument/completion` request."""
 
-    hover: Optional["HoverClientCapabilities"] = attrs.field(default=None)
+    hover: Optional["HoverClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Capabilities specific to the `textDocument/hover` request."""
 
-    signature_help: Optional["SignatureHelpClientCapabilities"] = attrs.field(
-        default=None
+    signature_help: Optional["SignatureHelpClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `textDocument/signatureHelp` request."""
 
-    declaration: Optional["DeclarationClientCapabilities"] = attrs.field(default=None)
+    declaration: Optional["DeclarationClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Capabilities specific to the `textDocument/declaration` request.
     
     @since 3.14.0"""
     # Since: 3.14.0
 
-    definition: Optional["DefinitionClientCapabilities"] = attrs.field(default=None)
+    definition: Optional["DefinitionClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Capabilities specific to the `textDocument/definition` request."""
 
-    type_definition: Optional["TypeDefinitionClientCapabilities"] = attrs.field(
-        default=None
+    type_definition: Optional["TypeDefinitionClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `textDocument/typeDefinition` request.
     
     @since 3.6.0"""
     # Since: 3.6.0
 
-    implementation: Optional["ImplementationClientCapabilities"] = attrs.field(
-        default=None
+    implementation: Optional["ImplementationClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `textDocument/implementation` request.
     
     @since 3.6.0"""
     # Since: 3.6.0
 
-    references: Optional["ReferenceClientCapabilities"] = attrs.field(default=None)
+    references: Optional["ReferenceClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Capabilities specific to the `textDocument/references` request."""
 
-    document_highlight: Optional["DocumentHighlightClientCapabilities"] = attrs.field(
-        default=None
+    document_highlight: Optional["DocumentHighlightClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `textDocument/documentHighlight` request."""
 
-    document_symbol: Optional["DocumentSymbolClientCapabilities"] = attrs.field(
-        default=None
+    document_symbol: Optional["DocumentSymbolClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `textDocument/documentSymbol` request."""
 
-    code_action: Optional["CodeActionClientCapabilities"] = attrs.field(default=None)
+    code_action: Optional["CodeActionClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Capabilities specific to the `textDocument/codeAction` request."""
 
-    code_lens: Optional["CodeLensClientCapabilities"] = attrs.field(default=None)
+    code_lens: Optional["CodeLensClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Capabilities specific to the `textDocument/codeLens` request."""
 
-    document_link: Optional["DocumentLinkClientCapabilities"] = attrs.field(
-        default=None
+    document_link: Optional["DocumentLinkClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `textDocument/documentLink` request."""
 
-    color_provider: Optional["DocumentColorClientCapabilities"] = attrs.field(
-        default=None
+    color_provider: Optional["DocumentColorClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `textDocument/documentColor` and the
     `textDocument/colorPresentation` request.
@@ -7496,103 +7303,113 @@ class TextDocumentClientCapabilities:
     @since 3.6.0"""
     # Since: 3.6.0
 
-    formatting: Optional["DocumentFormattingClientCapabilities"] = attrs.field(
-        default=None
+    formatting: Optional["DocumentFormattingClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `textDocument/formatting` request."""
 
-    range_formatting: Optional["DocumentRangeFormattingClientCapabilities"] = (
-        attrs.field(default=None)
+    range_formatting: Optional["DocumentRangeFormattingClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `textDocument/rangeFormatting` request."""
 
-    on_type_formatting: Optional["DocumentOnTypeFormattingClientCapabilities"] = (
-        attrs.field(default=None)
+    on_type_formatting: Optional["DocumentOnTypeFormattingClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `textDocument/onTypeFormatting` request."""
 
-    rename: Optional["RenameClientCapabilities"] = attrs.field(default=None)
+    rename: Optional["RenameClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Capabilities specific to the `textDocument/rename` request."""
 
-    folding_range: Optional["FoldingRangeClientCapabilities"] = attrs.field(
-        default=None
+    folding_range: Optional["FoldingRangeClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `textDocument/foldingRange` request.
     
     @since 3.10.0"""
     # Since: 3.10.0
 
-    selection_range: Optional["SelectionRangeClientCapabilities"] = attrs.field(
-        default=None
+    selection_range: Optional["SelectionRangeClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `textDocument/selectionRange` request.
     
     @since 3.15.0"""
     # Since: 3.15.0
 
-    publish_diagnostics: Optional["PublishDiagnosticsClientCapabilities"] = attrs.field(
-        default=None
+    publish_diagnostics: Optional["PublishDiagnosticsClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `textDocument/publishDiagnostics` notification."""
 
-    call_hierarchy: Optional["CallHierarchyClientCapabilities"] = attrs.field(
-        default=None
+    call_hierarchy: Optional["CallHierarchyClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the various call hierarchy requests.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    semantic_tokens: Optional["SemanticTokensClientCapabilities"] = attrs.field(
-        default=None
+    semantic_tokens: Optional["SemanticTokensClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the various semantic token request.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    linked_editing_range: Optional["LinkedEditingRangeClientCapabilities"] = (
-        attrs.field(default=None)
+    linked_editing_range: Optional["LinkedEditingRangeClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `textDocument/linkedEditingRange` request.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    moniker: Optional["MonikerClientCapabilities"] = attrs.field(default=None)
+    moniker: Optional["MonikerClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Client capabilities specific to the `textDocument/moniker` request.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    type_hierarchy: Optional["TypeHierarchyClientCapabilities"] = attrs.field(
-        default=None
+    type_hierarchy: Optional["TypeHierarchyClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the various type hierarchy requests.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    inline_value: Optional["InlineValueClientCapabilities"] = attrs.field(default=None)
+    inline_value: Optional["InlineValueClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Capabilities specific to the `textDocument/inlineValue` request.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    inlay_hint: Optional["InlayHintClientCapabilities"] = attrs.field(default=None)
+    inlay_hint: Optional["InlayHintClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Capabilities specific to the `textDocument/inlayHint` request.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    diagnostic: Optional["DiagnosticClientCapabilities"] = attrs.field(default=None)
+    diagnostic: Optional["DiagnosticClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Capabilities specific to the diagnostic pull model.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    inline_completion: Optional["InlineCompletionClientCapabilities"] = attrs.field(
-        default=None
+    inline_completion: Optional["InlineCompletionClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Client capabilities specific to inline completions.
     
@@ -7602,26 +7419,25 @@ class TextDocumentClientCapabilities:
     # Proposed
 
 
-@attrs.define
-class NotebookDocumentClientCapabilities:
+class NotebookDocumentClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Capabilities specific to the notebook document support.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    synchronization: "NotebookDocumentSyncClientCapabilities" = attrs.field()
+    synchronization: "NotebookDocumentSyncClientCapabilities" = ...
     """Capabilities specific to notebook document synchronization
     
     @since 3.17.0"""
     # Since: 3.17.0
 
 
-@attrs.define
-class WindowClientCapabilities:
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class WindowClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """It indicates whether the client supports server initiated
     progress using the `window/workDoneProgress/create` request.
@@ -7634,16 +7450,16 @@ class WindowClientCapabilities:
     @since 3.15.0"""
     # Since: 3.15.0
 
-    show_message: Optional["ShowMessageRequestClientCapabilities"] = attrs.field(
-        default=None
+    show_message: Optional["ShowMessageRequestClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the showMessage request.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    show_document: Optional["ShowDocumentClientCapabilities"] = attrs.field(
-        default=None
+    show_document: Optional["ShowDocumentClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the showDocument request.
     
@@ -7651,16 +7467,15 @@ class WindowClientCapabilities:
     # Since: 3.16.0
 
 
-@attrs.define
-class GeneralClientCapabilities:
+class GeneralClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """General client capabilities.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    stale_request_support: Optional["StaleRequestSupportOptions"] = attrs.field(
-        default=None
+    stale_request_support: Optional["StaleRequestSupportOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Client capability that signals how the client
     handles stale requests (e.g. a request
@@ -7670,22 +7485,24 @@ class GeneralClientCapabilities:
     @since 3.17.0"""
     # Since: 3.17.0
 
-    regular_expressions: Optional["RegularExpressionsClientCapabilities"] = attrs.field(
-        default=None
+    regular_expressions: Optional["RegularExpressionsClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Client capabilities specific to regular expressions.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    markdown: Optional["MarkdownClientCapabilities"] = attrs.field(default=None)
+    markdown: Optional["MarkdownClientCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Client capabilities specific to the client's markdown parser.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    position_encodings: Optional[Sequence[Union[PositionEncodingKind, str]]] = (
-        attrs.field(default=None)
+    position_encodings: Optional[Sequence[Union[PositionEncodingKind, str]]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The position encodings supported by the client. Client and server
     have to agree on the same position encoding to ensure that offsets
@@ -7708,15 +7525,15 @@ class GeneralClientCapabilities:
     # Since: 3.17.0
 
 
-@attrs.define
-class WorkspaceFoldersServerCapabilities:
-    supported: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+class WorkspaceFoldersServerCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    supported: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The server has support for workspace folders"""
 
-    change_notifications: Optional[Union[str, bool]] = attrs.field(default=None)
+    change_notifications: Optional[Union[str, bool]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Whether the server wants to receive workspace folder
     change notifications.
     
@@ -7726,69 +7543,75 @@ class WorkspaceFoldersServerCapabilities:
     using the `client/unregisterCapability` request."""
 
 
-@attrs.define
-class FileOperationOptions:
+class FileOperationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Options for notifications/requests for user operations on files.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    did_create: Optional[FileOperationRegistrationOptions] = attrs.field(default=None)
+    did_create: Optional[FileOperationRegistrationOptions] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server is interested in receiving didCreateFiles notifications."""
 
-    will_create: Optional[FileOperationRegistrationOptions] = attrs.field(default=None)
+    will_create: Optional[FileOperationRegistrationOptions] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server is interested in receiving willCreateFiles requests."""
 
-    did_rename: Optional[FileOperationRegistrationOptions] = attrs.field(default=None)
+    did_rename: Optional[FileOperationRegistrationOptions] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server is interested in receiving didRenameFiles notifications."""
 
-    will_rename: Optional[FileOperationRegistrationOptions] = attrs.field(default=None)
+    will_rename: Optional[FileOperationRegistrationOptions] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server is interested in receiving willRenameFiles requests."""
 
-    did_delete: Optional[FileOperationRegistrationOptions] = attrs.field(default=None)
+    did_delete: Optional[FileOperationRegistrationOptions] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server is interested in receiving didDeleteFiles file notifications."""
 
-    will_delete: Optional[FileOperationRegistrationOptions] = attrs.field(default=None)
+    will_delete: Optional[FileOperationRegistrationOptions] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The server is interested in receiving willDeleteFiles file requests."""
 
 
-@attrs.define
-class RelativePattern:
+class RelativePattern(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A relative pattern is a helper to construct glob patterns that are matched
     relatively to a base URI. The common value for a `baseUri` is a workspace
     folder root, but it can be another absolute URI as well.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    base_uri: Union[WorkspaceFolder, str] = attrs.field()
+    base_uri: Union[WorkspaceFolder, str] = ...
     """A workspace folder or a base URI to which this pattern will be matched
     against relatively."""
 
-    pattern: Pattern = attrs.field()
+    pattern: Pattern = ...
     """The actual glob pattern;"""
 
 
-@attrs.define
-class TextDocumentFilterLanguage:
+class TextDocumentFilterLanguage(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A document filter where `language` is required field.
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    language: str = attrs.field(validator=attrs.validators.instance_of(str))
+    language: str = ...
     """A language id, like `typescript`."""
 
-    scheme: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    scheme: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A Uri {@link Uri.scheme scheme}, like `file` or `untitled`."""
 
-    pattern: Optional[GlobPattern] = attrs.field(default=None)
+    pattern: Optional[GlobPattern] = Field(default=None, exclude_if=_exclude_if_none)
     """A glob pattern, like **/*.{ts,js}. See TextDocumentFilter for examples.
     
     @since 3.18.0 - support for relative patterns. Whether clients support
@@ -7797,24 +7620,20 @@ class TextDocumentFilterLanguage:
     # Since: 3.18.0 - support for relative patterns. Whether clients support relative patterns depends on the client capability `textDocuments.filters.relativePatternSupport`.
 
 
-@attrs.define
-class TextDocumentFilterScheme:
+class TextDocumentFilterScheme(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A document filter where `scheme` is required field.
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    scheme: str = attrs.field(validator=attrs.validators.instance_of(str))
+    scheme: str = ...
     """A Uri {@link Uri.scheme scheme}, like `file` or `untitled`."""
 
-    language: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    language: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A language id, like `typescript`."""
 
-    pattern: Optional[GlobPattern] = attrs.field(default=None)
+    pattern: Optional[GlobPattern] = Field(default=None, exclude_if=_exclude_if_none)
     """A glob pattern, like **/*.{ts,js}. See TextDocumentFilter for examples.
     
     @since 3.18.0 - support for relative patterns. Whether clients support
@@ -7823,15 +7642,14 @@ class TextDocumentFilterScheme:
     # Since: 3.18.0 - support for relative patterns. Whether clients support relative patterns depends on the client capability `textDocuments.filters.relativePatternSupport`.
 
 
-@attrs.define
-class TextDocumentFilterPattern:
+class TextDocumentFilterPattern(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A document filter where `pattern` is required field.
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    pattern: GlobPattern = attrs.field()
+    pattern: GlobPattern = ...
     """A glob pattern, like **/*.{ts,js}. See TextDocumentFilter for examples.
     
     @since 3.18.0 - support for relative patterns. Whether clients support
@@ -7839,114 +7657,92 @@ class TextDocumentFilterPattern:
     `textDocuments.filters.relativePatternSupport`."""
     # Since: 3.18.0 - support for relative patterns. Whether clients support relative patterns depends on the client capability `textDocuments.filters.relativePatternSupport`.
 
-    language: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    language: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A language id, like `typescript`."""
 
-    scheme: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    scheme: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A Uri {@link Uri.scheme scheme}, like `file` or `untitled`."""
 
 
-@attrs.define
-class NotebookDocumentFilterNotebookType:
+class NotebookDocumentFilterNotebookType(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A notebook document filter where `notebookType` is required field.
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    notebook_type: str = attrs.field(validator=attrs.validators.instance_of(str))
+    notebook_type: str = ...
     """The type of the enclosing notebook."""
 
-    scheme: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    scheme: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A Uri {@link Uri.scheme scheme}, like `file` or `untitled`."""
 
-    pattern: Optional[GlobPattern] = attrs.field(default=None)
+    pattern: Optional[GlobPattern] = Field(default=None, exclude_if=_exclude_if_none)
     """A glob pattern."""
 
 
-@attrs.define
-class NotebookDocumentFilterScheme:
+class NotebookDocumentFilterScheme(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A notebook document filter where `scheme` is required field.
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    scheme: str = attrs.field(validator=attrs.validators.instance_of(str))
+    scheme: str = ...
     """A Uri {@link Uri.scheme scheme}, like `file` or `untitled`."""
 
-    notebook_type: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    notebook_type: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The type of the enclosing notebook."""
 
-    pattern: Optional[GlobPattern] = attrs.field(default=None)
+    pattern: Optional[GlobPattern] = Field(default=None, exclude_if=_exclude_if_none)
     """A glob pattern."""
 
 
-@attrs.define
-class NotebookDocumentFilterPattern:
+class NotebookDocumentFilterPattern(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A notebook document filter where `pattern` is required field.
-
+    
     @since 3.18.0"""
-
     # Since: 3.18.0
 
-    pattern: GlobPattern = attrs.field()
+    pattern: GlobPattern = ...
     """A glob pattern."""
 
-    notebook_type: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    notebook_type: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The type of the enclosing notebook."""
 
-    scheme: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    scheme: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """A Uri {@link Uri.scheme scheme}, like `file` or `untitled`."""
 
 
-@attrs.define
-class NotebookCellArrayChange:
+class NotebookCellArrayChange(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A change describing how to move a `NotebookCell`
     array from state S to S'.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    start: int = attrs.field(validator=validators.uinteger_validator)
+    start: Uinteger = ...
     """The start oftest of the cell that changed."""
 
-    delete_count: int = attrs.field(validator=validators.uinteger_validator)
+    delete_count: Uinteger = ...
     """The deleted cells"""
 
-    cells: Optional[Sequence[NotebookCell]] = attrs.field(default=None)
+    cells: Optional[Sequence[NotebookCell]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The new cells, if any"""
 
 
-@attrs.define
-class WorkspaceEditClientCapabilities:
-    document_changes: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+class WorkspaceEditClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    document_changes: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client supports versioned document changes in `WorkspaceEdit`s"""
 
-    resource_operations: Optional[Sequence[ResourceOperationKind]] = attrs.field(
-        default=None
+    resource_operations: Optional[Sequence[ResourceOperationKind]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The resource operations the client supports. Clients should at least
     support 'create', 'rename' and 'delete' files and folders.
@@ -7954,16 +7750,17 @@ class WorkspaceEditClientCapabilities:
     @since 3.13.0"""
     # Since: 3.13.0
 
-    failure_handling: Optional[FailureHandlingKind] = attrs.field(default=None)
+    failure_handling: Optional[FailureHandlingKind] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The failure handling strategy of a client if applying the workspace edit
     fails.
     
     @since 3.13.0"""
     # Since: 3.13.0
 
-    normalizes_line_endings: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    normalizes_line_endings: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client normalizes line endings to the client specific
     setting.
@@ -7974,8 +7771,8 @@ class WorkspaceEditClientCapabilities:
     @since 3.16.0"""
     # Since: 3.16.0
 
-    change_annotation_support: Optional["ChangeAnnotationsSupportOptions"] = (
-        attrs.field(default=None)
+    change_annotation_support: Optional["ChangeAnnotationsSupportOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client in general supports change annotations on text edits,
     create file, rename file and delete file changes.
@@ -7983,10 +7780,7 @@ class WorkspaceEditClientCapabilities:
     @since 3.16.0"""
     # Since: 3.16.0
 
-    metadata_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    metadata_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether the client supports `WorkspaceEditMetadata` in `WorkspaceEdit`s.
     
     @since 3.18.0
@@ -7994,9 +7788,8 @@ class WorkspaceEditClientCapabilities:
     # Since: 3.18.0
     # Proposed
 
-    snippet_edit_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    snippet_edit_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client supports snippets as text edits.
     
@@ -8006,28 +7799,27 @@ class WorkspaceEditClientCapabilities:
     # Proposed
 
 
-@attrs.define
-class DidChangeConfigurationClientCapabilities:
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class DidChangeConfigurationClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Did change configuration notification supports dynamic registration."""
 
 
-@attrs.define
-class DidChangeWatchedFilesClientCapabilities:
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class DidChangeWatchedFilesClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Did change watched files notification supports dynamic registration. Please note
     that the current protocol doesn't support static configuration for file changes
     from the server side."""
 
-    relative_pattern_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    relative_pattern_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client has support for {@link  RelativePattern relative pattern}
     or not.
@@ -8036,27 +7828,32 @@ class DidChangeWatchedFilesClientCapabilities:
     # Since: 3.17.0
 
 
-@attrs.define
-class WorkspaceSymbolClientCapabilities:
+class WorkspaceSymbolClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client capabilities for a {@link WorkspaceSymbolRequest}."""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Symbol request supports dynamic registration."""
 
-    symbol_kind: Optional["ClientSymbolKindOptions"] = attrs.field(default=None)
+    symbol_kind: Optional["ClientSymbolKindOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Specific capabilities for the `SymbolKind` in the `workspace/symbol` request."""
 
-    tag_support: Optional["ClientSymbolTagOptions"] = attrs.field(default=None)
+    tag_support: Optional["ClientSymbolTagOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The client supports tags on `SymbolInformation`.
     Clients supporting tags have to handle unknown tags gracefully.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    resolve_support: Optional["ClientSymbolResolveOptions"] = attrs.field(default=None)
+    resolve_support: Optional["ClientSymbolResolveOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The client support partial workspace symbols. The client will send the
     request `workspaceSymbol/resolve` to the server to resolve additional
     properties.
@@ -8065,27 +7862,22 @@ class WorkspaceSymbolClientCapabilities:
     # Since: 3.17.0
 
 
-@attrs.define
-class ExecuteCommandClientCapabilities:
+class ExecuteCommandClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The client capabilities of a {@link ExecuteCommandRequest}."""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Execute command supports dynamic registration."""
 
 
-@attrs.define
-class SemanticTokensWorkspaceClientCapabilities:
+class SemanticTokensWorkspaceClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    refresh_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    refresh_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether the client implementation supports a refresh request sent from
     the server to the client.
     
@@ -8095,16 +7887,12 @@ class SemanticTokensWorkspaceClientCapabilities:
     wide change that requires such a calculation."""
 
 
-@attrs.define
-class CodeLensWorkspaceClientCapabilities:
+class CodeLensWorkspaceClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    refresh_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    refresh_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether the client implementation supports a refresh request sent from the
     server to the client.
     
@@ -8114,72 +7902,48 @@ class CodeLensWorkspaceClientCapabilities:
     change that requires such a calculation."""
 
 
-@attrs.define
-class FileOperationClientCapabilities:
+class FileOperationClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Capabilities relating to events from file operations by the user in the client.
-
+    
     These events do not come from the file system, they come from user operations
     like renaming a file in the UI.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client supports dynamic registration for file requests/notifications."""
 
-    did_create: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    did_create: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client has support for sending didCreateFiles notifications."""
 
-    will_create: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    will_create: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client has support for sending willCreateFiles requests."""
 
-    did_rename: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    did_rename: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client has support for sending didRenameFiles notifications."""
 
-    will_rename: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    will_rename: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client has support for sending willRenameFiles requests."""
 
-    did_delete: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    did_delete: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client has support for sending didDeleteFiles notifications."""
 
-    will_delete: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    will_delete: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client has support for sending willDeleteFiles requests."""
 
 
-@attrs.define
-class InlineValueWorkspaceClientCapabilities:
+class InlineValueWorkspaceClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client workspace capabilities specific to inline values.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    refresh_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    refresh_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether the client implementation supports a refresh request sent from the
     server to the client.
     
@@ -8189,18 +7953,14 @@ class InlineValueWorkspaceClientCapabilities:
     change that requires such a calculation."""
 
 
-@attrs.define
-class InlayHintWorkspaceClientCapabilities:
+class InlayHintWorkspaceClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client workspace capabilities specific to inlay hints.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    refresh_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    refresh_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether the client implementation supports a refresh request sent from
     the server to the client.
     
@@ -8210,18 +7970,14 @@ class InlayHintWorkspaceClientCapabilities:
     change that requires such a calculation."""
 
 
-@attrs.define
-class DiagnosticWorkspaceClientCapabilities:
+class DiagnosticWorkspaceClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Workspace client capabilities specific to diagnostic pull requests.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    refresh_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    refresh_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether the client implementation supports a refresh request sent from
     the server to the client.
     
@@ -8231,20 +7987,16 @@ class DiagnosticWorkspaceClientCapabilities:
     change that requires such a calculation."""
 
 
-@attrs.define
-class FoldingRangeWorkspaceClientCapabilities:
+class FoldingRangeWorkspaceClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client workspace capabilities specific to folding ranges
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    refresh_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    refresh_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether the client implementation supports a refresh request sent from the
     server to the client.
     
@@ -8259,57 +8011,48 @@ class FoldingRangeWorkspaceClientCapabilities:
     # Proposed
 
 
-@attrs.define
-class TextDocumentContentClientCapabilities:
+class TextDocumentContentClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client capabilities for a text document content provider.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Text document content provider supports dynamic registration."""
 
 
-@attrs.define
-class TextDocumentSyncClientCapabilities:
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class TextDocumentSyncClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether text document synchronization supports dynamic registration."""
 
-    will_save: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    will_save: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client supports sending will save notifications."""
 
-    will_save_wait_until: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    will_save_wait_until: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The client supports sending a will save request and
     waits for a response providing text edits which will
     be applied to the document before it is saved."""
 
-    did_save: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    did_save: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client supports did save notifications."""
 
 
-@attrs.define
-class TextDocumentFilterClientCapabilities:
-    relative_pattern_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class TextDocumentFilterClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    relative_pattern_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The client supports Relative Patterns.
     
@@ -8317,25 +8060,28 @@ class TextDocumentFilterClientCapabilities:
     # Since: 3.18.0
 
 
-@attrs.define
-class CompletionClientCapabilities:
+class CompletionClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Completion client capabilities"""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether completion supports dynamic registration."""
 
-    completion_item: Optional["ClientCompletionItemOptions"] = attrs.field(default=None)
+    completion_item: Optional["ClientCompletionItemOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The client supports the following `CompletionItem` specific
     capabilities."""
 
-    completion_item_kind: Optional["ClientCompletionItemOptionsKind"] = attrs.field(
-        default=None
+    completion_item_kind: Optional["ClientCompletionItemOptionsKind"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    insert_text_mode: Optional[InsertTextMode] = attrs.field(default=None)
+    insert_text_mode: Optional[InsertTextMode] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Defines how the client handles whitespace and indentation
     when accepting a completion item that uses multi line
     text in either `insertText` or `textEdit`.
@@ -8343,14 +8089,13 @@ class CompletionClientCapabilities:
     @since 3.17.0"""
     # Since: 3.17.0
 
-    context_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    context_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client supports to send additional context information for a
     `textDocument/completion` request."""
 
-    completion_list: Optional["CompletionListCapabilities"] = attrs.field(default=None)
+    completion_list: Optional["CompletionListCapabilities"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The client supports the following `CompletionList` specific
     capabilities.
     
@@ -8358,39 +8103,37 @@ class CompletionClientCapabilities:
     # Since: 3.17.0
 
 
-@attrs.define
-class HoverClientCapabilities:
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class HoverClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether hover supports dynamic registration."""
 
-    content_format: Optional[Sequence[MarkupKind]] = attrs.field(default=None)
+    content_format: Optional[Sequence[MarkupKind]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Client supports the following content formats for the content
     property. The order describes the preferred format of the client."""
 
 
-@attrs.define
-class SignatureHelpClientCapabilities:
+class SignatureHelpClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client Capabilities for a {@link SignatureHelpRequest}."""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether signature help supports dynamic registration."""
 
-    signature_information: Optional["ClientSignatureInformationOptions"] = attrs.field(
-        default=None
+    signature_information: Optional["ClientSignatureInformationOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The client supports the following `SignatureInformation`
     specific properties."""
 
-    context_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    context_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client supports to send additional context information for a
     `textDocument/signatureHelp` request. A client that opts into
     contextSupport will also support the `retriggerCharacters` on
@@ -8400,135 +8143,117 @@ class SignatureHelpClientCapabilities:
     # Since: 3.15.0
 
 
-@attrs.define
-class DeclarationClientCapabilities:
+class DeclarationClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.14.0"""
-
     # Since: 3.14.0
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether declaration supports dynamic registration. If this is set to `true`
     the client supports the new `DeclarationRegistrationOptions` return value
     for the corresponding server capability as well."""
 
-    link_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    link_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client supports additional metadata in the form of declaration links."""
 
 
-@attrs.define
-class DefinitionClientCapabilities:
+class DefinitionClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client Capabilities for a {@link DefinitionRequest}."""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether definition supports dynamic registration."""
 
-    link_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    link_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client supports additional metadata in the form of definition links.
     
     @since 3.14.0"""
     # Since: 3.14.0
 
 
-@attrs.define
-class TypeDefinitionClientCapabilities:
+class TypeDefinitionClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Since 3.6.0"""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether implementation supports dynamic registration. If this is set to `true`
     the client supports the new `TypeDefinitionRegistrationOptions` return value
     for the corresponding server capability as well."""
 
-    link_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    link_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client supports additional metadata in the form of definition links.
     
     Since 3.14.0"""
 
 
-@attrs.define
-class ImplementationClientCapabilities:
+class ImplementationClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.6.0"""
-
     # Since: 3.6.0
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether implementation supports dynamic registration. If this is set to `true`
     the client supports the new `ImplementationRegistrationOptions` return value
     for the corresponding server capability as well."""
 
-    link_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    link_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client supports additional metadata in the form of definition links.
     
     @since 3.14.0"""
     # Since: 3.14.0
 
 
-@attrs.define
-class ReferenceClientCapabilities:
+class ReferenceClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client Capabilities for a {@link ReferencesRequest}."""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether references supports dynamic registration."""
 
 
-@attrs.define
-class DocumentHighlightClientCapabilities:
+class DocumentHighlightClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client Capabilities for a {@link DocumentHighlightRequest}."""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether document highlight supports dynamic registration."""
 
 
-@attrs.define
-class DocumentSymbolClientCapabilities:
+class DocumentSymbolClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client Capabilities for a {@link DocumentSymbolRequest}."""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether document symbol supports dynamic registration."""
 
-    symbol_kind: Optional["ClientSymbolKindOptions"] = attrs.field(default=None)
+    symbol_kind: Optional["ClientSymbolKindOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Specific capabilities for the `SymbolKind` in the
     `textDocument/documentSymbol` request."""
 
-    hierarchical_document_symbol_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    hierarchical_document_symbol_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The client supports hierarchical document symbols."""
 
-    tag_support: Optional["ClientSymbolTagOptions"] = attrs.field(default=None)
+    tag_support: Optional["ClientSymbolTagOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The client supports tags on `SymbolInformation`. Tags are supported on
     `DocumentSymbol` if `hierarchicalDocumentSymbolSupport` is set to true.
     Clients supporting tags have to handle unknown tags gracefully.
@@ -8536,10 +8261,7 @@ class DocumentSymbolClientCapabilities:
     @since 3.16.0"""
     # Since: 3.16.0
 
-    label_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    label_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client supports an additional label presented in the UI when
     registering a document symbol provider.
     
@@ -8547,18 +8269,17 @@ class DocumentSymbolClientCapabilities:
     # Since: 3.16.0
 
 
-@attrs.define
-class CodeActionClientCapabilities:
+class CodeActionClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The Client Capabilities of a {@link CodeActionRequest}."""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether code action supports dynamic registration."""
 
-    code_action_literal_support: Optional["ClientCodeActionLiteralOptions"] = (
-        attrs.field(default=None)
+    code_action_literal_support: Optional["ClientCodeActionLiteralOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The client support code action literals of type `CodeAction` as a valid
     response of the `textDocument/codeAction` request. If the property is not
@@ -8567,28 +8288,21 @@ class CodeActionClientCapabilities:
     @since 3.8.0"""
     # Since: 3.8.0
 
-    is_preferred_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    is_preferred_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether code action supports the `isPreferred` property.
     
     @since 3.15.0"""
     # Since: 3.15.0
 
-    disabled_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    disabled_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether code action supports the `disabled` property.
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    data_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    data_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether code action supports the `data` property which is
     preserved between a `textDocument/codeAction` and a
     `codeAction/resolve` request.
@@ -8596,8 +8310,8 @@ class CodeActionClientCapabilities:
     @since 3.16.0"""
     # Since: 3.16.0
 
-    resolve_support: Optional["ClientCodeActionResolveOptions"] = attrs.field(
-        default=None
+    resolve_support: Optional["ClientCodeActionResolveOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client supports resolving additional code action
     properties via a separate `codeAction/resolve` request.
@@ -8605,9 +8319,8 @@ class CodeActionClientCapabilities:
     @since 3.16.0"""
     # Since: 3.16.0
 
-    honors_change_annotations: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    honors_change_annotations: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client honors the change annotations in
     text edits and resource operations returned via the
@@ -8618,9 +8331,8 @@ class CodeActionClientCapabilities:
     @since 3.16.0"""
     # Since: 3.16.0
 
-    documentation_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    documentation_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client supports documentation for a class of
     code actions.
@@ -8630,7 +8342,9 @@ class CodeActionClientCapabilities:
     # Since: 3.18.0
     # Proposed
 
-    tag_support: Optional["CodeActionTagOptions"] = attrs.field(default=None)
+    tag_support: Optional["CodeActionTagOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Client supports the tag property on a code action. Clients
     supporting tags have to handle unknown tags gracefully.
     
@@ -8638,18 +8352,17 @@ class CodeActionClientCapabilities:
     # Since: 3.18.0 - proposed
 
 
-@attrs.define
-class CodeLensClientCapabilities:
+class CodeLensClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The client capabilities  of a {@link CodeLensRequest}."""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether code lens supports dynamic registration."""
 
-    resolve_support: Optional["ClientCodeLensResolveOptions"] = attrs.field(
-        default=None
+    resolve_support: Optional["ClientCodeLensResolveOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client supports resolving additional code lens
     properties via a separate `codeLens/resolve` request.
@@ -8658,62 +8371,53 @@ class CodeLensClientCapabilities:
     # Since: 3.18.0
 
 
-@attrs.define
-class DocumentLinkClientCapabilities:
+class DocumentLinkClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The client capabilities of a {@link DocumentLinkRequest}."""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether document link supports dynamic registration."""
 
-    tooltip_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    tooltip_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether the client supports the `tooltip` property on `DocumentLink`.
     
     @since 3.15.0"""
     # Since: 3.15.0
 
 
-@attrs.define
-class DocumentColorClientCapabilities:
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class DocumentColorClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether implementation supports dynamic registration. If this is set to `true`
     the client supports the new `DocumentColorRegistrationOptions` return value
     for the corresponding server capability as well."""
 
 
-@attrs.define
-class DocumentFormattingClientCapabilities:
+class DocumentFormattingClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client capabilities of a {@link DocumentFormattingRequest}."""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether formatting supports dynamic registration."""
 
 
-@attrs.define
-class DocumentRangeFormattingClientCapabilities:
+class DocumentRangeFormattingClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client capabilities of a {@link DocumentRangeFormattingRequest}."""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether range formatting supports dynamic registration."""
 
-    ranges_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    ranges_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether the client supports formatting multiple ranges at once.
     
     @since 3.18.0
@@ -8722,37 +8426,33 @@ class DocumentRangeFormattingClientCapabilities:
     # Proposed
 
 
-@attrs.define
-class DocumentOnTypeFormattingClientCapabilities:
+class DocumentOnTypeFormattingClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client capabilities of a {@link DocumentOnTypeFormattingRequest}."""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether on type formatting supports dynamic registration."""
 
 
-@attrs.define
-class RenameClientCapabilities:
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class RenameClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether rename supports dynamic registration."""
 
-    prepare_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    prepare_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Client supports testing for validity of rename operations
     before execution.
     
     @since 3.12.0"""
     # Since: 3.12.0
 
-    prepare_support_default_behavior: Optional[PrepareSupportDefaultBehavior] = (
-        attrs.field(default=None)
+    prepare_support_default_behavior: Optional[PrepareSupportDefaultBehavior] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Client supports the default behavior result.
     
@@ -8762,9 +8462,8 @@ class RenameClientCapabilities:
     @since 3.16.0"""
     # Since: 3.16.0
 
-    honors_change_annotations: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    honors_change_annotations: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client honors the change annotations in
     text edits and resource operations returned via the
@@ -8776,88 +8475,82 @@ class RenameClientCapabilities:
     # Since: 3.16.0
 
 
-@attrs.define
-class FoldingRangeClientCapabilities:
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class FoldingRangeClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether implementation supports dynamic registration for folding range
     providers. If this is set to `true` the client supports the new
     `FoldingRangeRegistrationOptions` return value for the corresponding
     server capability as well."""
 
-    range_limit: Optional[int] = attrs.field(
-        validator=attrs.validators.optional(validators.uinteger_validator), default=None
-    )
+    range_limit: Optional[Uinteger] = Field(default=None, exclude_if=_exclude_if_none)
     """The maximum number of folding ranges that the client prefers to receive
     per document. The value serves as a hint, servers are free to follow the
     limit."""
 
-    line_folding_only: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    line_folding_only: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """If set, the client signals that it only supports folding complete lines.
     If set, client will ignore specified `startCharacter` and `endCharacter`
     properties in a FoldingRange."""
 
-    folding_range_kind: Optional["ClientFoldingRangeKindOptions"] = attrs.field(
-        default=None
+    folding_range_kind: Optional["ClientFoldingRangeKindOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Specific options for the folding range kind.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
-    folding_range: Optional["ClientFoldingRangeOptions"] = attrs.field(default=None)
+    folding_range: Optional["ClientFoldingRangeOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Specific options for the folding range.
     
     @since 3.17.0"""
     # Since: 3.17.0
 
 
-@attrs.define
-class SelectionRangeClientCapabilities:
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class SelectionRangeClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether implementation supports dynamic registration for selection range providers. If this is set to `true`
     the client supports the new `SelectionRangeRegistrationOptions` return value for the corresponding server
     capability as well."""
 
 
-@attrs.define
-class DiagnosticsCapabilities:
+class DiagnosticsCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """General diagnostics capabilities for pull and push model."""
 
-    related_information: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    related_information: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the clients accepts diagnostics with related information."""
 
-    tag_support: Optional["ClientDiagnosticsTagOptions"] = attrs.field(default=None)
+    tag_support: Optional["ClientDiagnosticsTagOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Client supports the tag property to provide meta data about a diagnostic.
     Clients supporting tags have to handle unknown tags gracefully.
     
     @since 3.15.0"""
     # Since: 3.15.0
 
-    code_description_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    code_description_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Client supports a codeDescription property
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    data_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    data_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether code action supports the `data` property which is
     preserved between a `textDocument/publishDiagnostics` and
     `textDocument/codeAction` request.
@@ -8866,46 +8559,40 @@ class DiagnosticsCapabilities:
     # Since: 3.16.0
 
 
-@attrs.define
-class PublishDiagnosticsClientCapabilities:
+class PublishDiagnosticsClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The publish diagnostic client capabilities."""
 
-    version_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    version_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether the client interprets the version property of the
     `textDocument/publishDiagnostics` notification's parameter.
     
     @since 3.15.0"""
     # Since: 3.15.0
 
-    related_information: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    related_information: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the clients accepts diagnostics with related information."""
 
-    tag_support: Optional["ClientDiagnosticsTagOptions"] = attrs.field(default=None)
+    tag_support: Optional["ClientDiagnosticsTagOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Client supports the tag property to provide meta data about a diagnostic.
     Clients supporting tags have to handle unknown tags gracefully.
     
     @since 3.15.0"""
     # Since: 3.15.0
 
-    code_description_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    code_description_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Client supports a codeDescription property
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    data_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    data_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether code action supports the `data` property which is
     preserved between a `textDocument/publishDiagnostics` and
     `textDocument/codeAction` request.
@@ -8914,28 +8601,25 @@ class PublishDiagnosticsClientCapabilities:
     # Since: 3.16.0
 
 
-@attrs.define
-class CallHierarchyClientCapabilities:
+class CallHierarchyClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether implementation supports dynamic registration. If this is set to `true`
     the client supports the new `(TextDocumentRegistrationOptions & StaticRegistrationOptions)`
     return value for the corresponding server capability as well."""
 
 
-@attrs.define
-class SemanticTokensClientCapabilities:
+class SemanticTokensClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
     # Since: 3.16.0
 
-    requests: "ClientSemanticTokensRequestOptions" = attrs.field()
+    requests: "ClientSemanticTokensRequestOptions" = ...
     """Which requests the client supports and might send to the server
     depending on the server's capability. Please note that clients might not
     show semantic tokens or degrade some of the user experience if a range
@@ -8945,38 +8629,34 @@ class SemanticTokensClientCapabilities:
     range provider the client might not render a minimap correctly or might
     even decide to not show any semantic tokens at all."""
 
-    token_types: Sequence[str] = attrs.field()
+    token_types: Sequence[str] = ...
     """The token types that the client supports."""
 
-    token_modifiers: Sequence[str] = attrs.field()
+    token_modifiers: Sequence[str] = ...
     """The token modifiers that the client supports."""
 
-    formats: Sequence[TokenFormat] = attrs.field()
+    formats: Sequence[TokenFormat] = ...
     """The token formats the clients supports."""
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether implementation supports dynamic registration. If this is set to `true`
     the client supports the new `(TextDocumentRegistrationOptions & StaticRegistrationOptions)`
     return value for the corresponding server capability as well."""
 
-    overlapping_token_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    overlapping_token_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client supports tokens that can overlap each other."""
 
-    multiline_token_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    multiline_token_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client supports tokens that can span multiple lines."""
 
-    server_cancel_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    server_cancel_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client allows the server to actively cancel a
     semantic token request, e.g. supports returning
@@ -8986,9 +8666,8 @@ class SemanticTokensClientCapabilities:
     @since 3.17.0"""
     # Since: 3.17.0
 
-    augments_syntax_tokens: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    augments_syntax_tokens: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client uses semantic tokens to augment existing
     syntax tokens. If set to `true` client side created syntax
@@ -9003,139 +8682,123 @@ class SemanticTokensClientCapabilities:
     # Since: 3.17.0
 
 
-@attrs.define
-class LinkedEditingRangeClientCapabilities:
+class LinkedEditingRangeClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client capabilities for the linked editing range request.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether implementation supports dynamic registration. If this is set to `true`
     the client supports the new `(TextDocumentRegistrationOptions & StaticRegistrationOptions)`
     return value for the corresponding server capability as well."""
 
 
-@attrs.define
-class MonikerClientCapabilities:
+class MonikerClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client capabilities specific to the moniker request.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether moniker supports dynamic registration. If this is set to `true`
     the client supports the new `MonikerRegistrationOptions` return value
     for the corresponding server capability as well."""
 
 
-@attrs.define
-class TypeHierarchyClientCapabilities:
+class TypeHierarchyClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.17.0"""
-
     # Since: 3.17.0
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether implementation supports dynamic registration. If this is set to `true`
     the client supports the new `(TextDocumentRegistrationOptions & StaticRegistrationOptions)`
     return value for the corresponding server capability as well."""
 
 
-@attrs.define
-class InlineValueClientCapabilities:
+class InlineValueClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client capabilities specific to inline values.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether implementation supports dynamic registration for inline value providers."""
 
 
-@attrs.define
-class InlayHintClientCapabilities:
+class InlayHintClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Inlay hint client capabilities.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether inlay hints support dynamic registration."""
 
-    resolve_support: Optional["ClientInlayHintResolveOptions"] = attrs.field(
-        default=None
+    resolve_support: Optional["ClientInlayHintResolveOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Indicates which properties a client can resolve lazily on an inlay
     hint."""
 
 
-@attrs.define
-class DiagnosticClientCapabilities:
+class DiagnosticClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client capabilities specific to diagnostic pull requests.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether implementation supports dynamic registration. If this is set to `true`
     the client supports the new `(TextDocumentRegistrationOptions & StaticRegistrationOptions)`
     return value for the corresponding server capability as well."""
 
-    related_document_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    related_document_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the clients supports related documents for document diagnostic pulls."""
 
-    related_information: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    related_information: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the clients accepts diagnostics with related information."""
 
-    tag_support: Optional["ClientDiagnosticsTagOptions"] = attrs.field(default=None)
+    tag_support: Optional["ClientDiagnosticsTagOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Client supports the tag property to provide meta data about a diagnostic.
     Clients supporting tags have to handle unknown tags gracefully.
     
     @since 3.15.0"""
     # Since: 3.15.0
 
-    code_description_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    code_description_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Client supports a codeDescription property
     
     @since 3.16.0"""
     # Since: 3.16.0
 
-    data_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    data_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether code action supports the `data` property which is
     preserved between a `textDocument/publishDiagnostics` and
     `textDocument/codeAction` request.
@@ -9144,121 +8807,108 @@ class DiagnosticClientCapabilities:
     # Since: 3.16.0
 
 
-@attrs.define
-class InlineCompletionClientCapabilities:
+class InlineCompletionClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client capabilities specific to inline completions.
-
+    
     @since 3.18.0
     @proposed"""
-
     # Since: 3.18.0
     # Proposed
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether implementation supports dynamic registration for inline completion providers."""
 
 
-@attrs.define
-class NotebookDocumentSyncClientCapabilities:
+class NotebookDocumentSyncClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Notebook specific client capabilities.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    dynamic_registration: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    dynamic_registration: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether implementation supports dynamic registration. If this is
     set to `true` the client supports the new
     `(TextDocumentRegistrationOptions & StaticRegistrationOptions)`
     return value for the corresponding server capability as well."""
 
-    execution_summary_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    execution_summary_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The client supports sending execution summary data per cell."""
 
 
-@attrs.define
-class ShowMessageRequestClientCapabilities:
+class ShowMessageRequestClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Show message request client capabilities"""
 
-    message_action_item: Optional["ClientShowMessageActionItemOptions"] = attrs.field(
-        default=None
+    message_action_item: Optional["ClientShowMessageActionItemOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Capabilities specific to the `MessageActionItem` type."""
 
 
-@attrs.define
-class ShowDocumentClientCapabilities:
+class ShowDocumentClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client capabilities for the showDocument request.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    support: bool = attrs.field(validator=attrs.validators.instance_of(bool))
+    support: bool = ...
     """The client has support for the showDocument
     request."""
 
 
-@attrs.define
-class StaleRequestSupportOptions:
+class StaleRequestSupportOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    cancel: bool = attrs.field(validator=attrs.validators.instance_of(bool))
+    cancel: bool = ...
     """The client will actively cancel the request."""
 
-    retry_on_content_modified: Sequence[str] = attrs.field()
+    retry_on_content_modified: Sequence[str] = ...
     """The list of requests for which the client
     will retry the request if it receives a
     response with error code `ContentModified`"""
 
 
-@attrs.define
-class RegularExpressionsClientCapabilities:
+class RegularExpressionsClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client capabilities specific to regular expressions.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    engine: RegularExpressionEngineKind = attrs.field()
+    engine: RegularExpressionEngineKind = ...
     """The engine's name."""
 
-    version: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    version: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The engine's version."""
 
 
-@attrs.define
-class MarkdownClientCapabilities:
+class MarkdownClientCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Client capabilities specific to the used markdown parser.
-
+    
     @since 3.16.0"""
-
     # Since: 3.16.0
 
-    parser: str = attrs.field(validator=attrs.validators.instance_of(str))
+    parser: str = ...
     """The name of the parser."""
 
-    version: Optional[str] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(str)),
-        default=None,
-    )
+    version: Optional[str] = Field(default=None, exclude_if=_exclude_if_none)
     """The version of the parser."""
 
-    allowed_tags: Optional[Sequence[str]] = attrs.field(default=None)
+    allowed_tags: Optional[Sequence[str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """A list of HTML tags that the client allows / supports in
     Markdown.
     
@@ -9266,28 +8916,25 @@ class MarkdownClientCapabilities:
     # Since: 3.17.0
 
 
-@attrs.define
-class ChangeAnnotationsSupportOptions:
+class ChangeAnnotationsSupportOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    groups_on_label: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    groups_on_label: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Whether the client groups edits with equal labels into tree nodes,
     for instance all edits labelled with "Changes in Strings" would
     be a tree node."""
 
 
-@attrs.define
-class ClientSymbolKindOptions:
+class ClientSymbolKindOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    value_set: Optional[Sequence[SymbolKind]] = attrs.field(default=None)
+    value_set: Optional[Sequence[SymbolKind]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The symbol kind values the client supports. When this
     property exists the client also guarantees that it will
     handle values outside its set gracefully and falls back
@@ -9298,37 +8945,31 @@ class ClientSymbolKindOptions:
     the initial version of the protocol."""
 
 
-@attrs.define
-class ClientSymbolTagOptions:
+class ClientSymbolTagOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    value_set: Sequence[SymbolTag] = attrs.field()
+    value_set: Sequence[SymbolTag] = ...
     """The tags supported by the client."""
 
 
-@attrs.define
-class ClientSymbolResolveOptions:
+class ClientSymbolResolveOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    properties: Sequence[str] = attrs.field()
+    properties: Sequence[str] = ...
     """The properties that a client can resolve lazily. Usually
     `location.range`"""
 
 
-@attrs.define
-class ClientCompletionItemOptions:
+class ClientCompletionItemOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    snippet_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    snippet_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Client supports snippets as insert text.
     
     A snippet can define tab stops and placeholders with `$1`, `$2`
@@ -9336,29 +8977,28 @@ class ClientCompletionItemOptions:
     the end of the snippet. Placeholders with equal identifiers are linked,
     that is typing in one will update others too."""
 
-    commit_characters_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    commit_characters_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Client supports commit characters on a completion item."""
 
-    documentation_format: Optional[Sequence[MarkupKind]] = attrs.field(default=None)
+    documentation_format: Optional[Sequence[MarkupKind]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Client supports the following content formats for the documentation
     property. The order describes the preferred format of the client."""
 
-    deprecated_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    deprecated_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Client supports the deprecated property on a completion item."""
 
-    preselect_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    preselect_support: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """Client supports the preselect property on a completion item."""
 
-    tag_support: Optional["CompletionItemTagOptions"] = attrs.field(default=None)
+    tag_support: Optional["CompletionItemTagOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Client supports the tag property on a completion item. Clients supporting
     tags have to handle unknown tags gracefully. Clients especially need to
     preserve unknown tags when sending a completion item back to the server in
@@ -9367,9 +9007,8 @@ class ClientCompletionItemOptions:
     @since 3.15.0"""
     # Since: 3.15.0
 
-    insert_replace_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    insert_replace_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Client support insert replace edit to control different behavior if a
     completion item is inserted in the text or should replace text.
@@ -9377,8 +9016,8 @@ class ClientCompletionItemOptions:
     @since 3.16.0"""
     # Since: 3.16.0
 
-    resolve_support: Optional["ClientCompletionItemResolveOptions"] = attrs.field(
-        default=None
+    resolve_support: Optional["ClientCompletionItemResolveOptions"] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Indicates which properties a client can resolve lazily on a completion
     item. Before version 3.16.0 only the predefined properties `documentation`
@@ -9388,7 +9027,7 @@ class ClientCompletionItemOptions:
     # Since: 3.16.0
 
     insert_text_mode_support: Optional["ClientCompletionItemInsertTextModeOptions"] = (
-        attrs.field(default=None)
+        Field(default=None, exclude_if=_exclude_if_none)
     )
     """The client supports the `insertTextMode` property on
     a completion item to override the whitespace handling mode
@@ -9397,9 +9036,8 @@ class ClientCompletionItemOptions:
     @since 3.16.0"""
     # Since: 3.16.0
 
-    label_details_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    label_details_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The client has support for completion item label
     details (see also `CompletionItemLabelDetails`).
@@ -9408,13 +9046,14 @@ class ClientCompletionItemOptions:
     # Since: 3.17.0
 
 
-@attrs.define
-class ClientCompletionItemOptionsKind:
+class ClientCompletionItemOptionsKind(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    value_set: Optional[Sequence[CompletionItemKind]] = attrs.field(default=None)
+    value_set: Optional[Sequence[CompletionItemKind]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The completion item kind values the client supports. When this
     property exists the client also guarantees that it will
     handle values outside its set gracefully and falls back
@@ -9425,16 +9064,17 @@ class ClientCompletionItemOptionsKind:
     the initial version of the protocol."""
 
 
-@attrs.define
-class CompletionListCapabilities:
+class CompletionListCapabilities(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The client supports the following `CompletionList` specific
     capabilities.
-
+    
     @since 3.17.0"""
-
     # Since: 3.17.0
 
-    item_defaults: Optional[Sequence[str]] = attrs.field(default=None)
+    item_defaults: Optional[Sequence[str]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """The client supports the following itemDefaults on
     a completion list.
     
@@ -9445,9 +9085,8 @@ class CompletionListCapabilities:
     @since 3.17.0"""
     # Since: 3.17.0
 
-    apply_kind_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    apply_kind_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Specifies whether the client supports `CompletionList.applyKind` to
     indicate how supported values from `completionList.itemDefaults`
@@ -9463,24 +9102,24 @@ class CompletionListCapabilities:
     # Since: 3.18.0
 
 
-@attrs.define
-class ClientSignatureInformationOptions:
+class ClientSignatureInformationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    documentation_format: Optional[Sequence[MarkupKind]] = attrs.field(default=None)
+    documentation_format: Optional[Sequence[MarkupKind]] = Field(
+        default=None, exclude_if=_exclude_if_none
+    )
     """Client supports the following content formats for the documentation
     property. The order describes the preferred format of the client."""
 
     parameter_information: Optional["ClientSignatureParameterInformationOptions"] = (
-        attrs.field(default=None)
+        Field(default=None, exclude_if=_exclude_if_none)
     )
     """Client capabilities specific to parameter information."""
 
-    active_parameter_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    active_parameter_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The client supports the `activeParameter` property on `SignatureInformation`
     literal.
@@ -9488,9 +9127,8 @@ class ClientSignatureInformationOptions:
     @since 3.16.0"""
     # Since: 3.16.0
 
-    no_active_parameter_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    no_active_parameter_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The client supports the `activeParameter` property on
     `SignatureHelp`/`SignatureInformation` being set to `null` to
@@ -9502,55 +9140,50 @@ class ClientSignatureInformationOptions:
     # Proposed
 
 
-@attrs.define
-class ClientCodeActionLiteralOptions:
+class ClientCodeActionLiteralOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    code_action_kind: "ClientCodeActionKindOptions" = attrs.field()
+    code_action_kind: "ClientCodeActionKindOptions" = ...
     """The code action kind is support with the following value
     set."""
 
 
-@attrs.define
-class ClientCodeActionResolveOptions:
+class ClientCodeActionResolveOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    properties: Sequence[str] = attrs.field()
+    properties: Sequence[str] = ...
     """The properties that a client can resolve lazily."""
 
 
-@attrs.define
-class CodeActionTagOptions:
+class CodeActionTagOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0 - proposed"""
-
     # Since: 3.18.0 - proposed
 
-    value_set: Sequence[CodeActionTag] = attrs.field()
+    value_set: Sequence[CodeActionTag] = ...
     """The tags supported by the client."""
 
 
-@attrs.define
-class ClientCodeLensResolveOptions:
+class ClientCodeLensResolveOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    properties: Sequence[str] = attrs.field()
+    properties: Sequence[str] = ...
     """The properties that a client can resolve lazily."""
 
 
-@attrs.define
-class ClientFoldingRangeKindOptions:
+class ClientFoldingRangeKindOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    value_set: Optional[Sequence[Union[FoldingRangeKind, str]]] = attrs.field(
-        default=None
+    value_set: Optional[Sequence[Union[FoldingRangeKind, str]]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The folding range kind values the client supports. When this
     property exists the client also guarantees that it will
@@ -9558,16 +9191,12 @@ class ClientFoldingRangeKindOptions:
     to a default value when unknown."""
 
 
-@attrs.define
-class ClientFoldingRangeOptions:
+class ClientFoldingRangeOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    collapsed_text: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    collapsed_text: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """If set, the client signals that it supports setting collapsedText on
     folding ranges to display custom labels instead of the default text.
     
@@ -9575,86 +9204,77 @@ class ClientFoldingRangeOptions:
     # Since: 3.17.0
 
 
-@attrs.define
-class ClientSemanticTokensRequestOptions:
+class ClientSemanticTokensRequestOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    range: Optional[Union[bool, Any]] = attrs.field(default=None)
+    range: Optional[Union[bool, Any]] = Field(default=None, exclude_if=_exclude_if_none)
     """The client will send the `textDocument/semanticTokens/range` request if
     the server provides a corresponding handler."""
 
-    full: Optional[Union[bool, "ClientSemanticTokensRequestFullDelta"]] = attrs.field(
-        default=None
+    full: Optional[Union[bool, "ClientSemanticTokensRequestFullDelta"]] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The client will send the `textDocument/semanticTokens/full` request if
     the server provides a corresponding handler."""
 
 
-@attrs.define
-class ClientInlayHintResolveOptions:
+class ClientInlayHintResolveOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    properties: Sequence[str] = attrs.field()
+    properties: Sequence[str] = ...
     """The properties that a client can resolve lazily."""
 
 
-@attrs.define
-class ClientShowMessageActionItemOptions:
+class ClientShowMessageActionItemOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    additional_properties_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    additional_properties_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """Whether the client supports additional attributes which
     are preserved and send back to the server in the
     request's response."""
 
 
-@attrs.define
-class CompletionItemTagOptions:
+class CompletionItemTagOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    value_set: Sequence[CompletionItemTag] = attrs.field()
+    value_set: Sequence[CompletionItemTag] = ...
     """The tags supported by the client."""
 
 
-@attrs.define
-class ClientCompletionItemResolveOptions:
+class ClientCompletionItemResolveOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    properties: Sequence[str] = attrs.field()
+    properties: Sequence[str] = ...
     """The properties that a client can resolve lazily."""
 
 
-@attrs.define
-class ClientCompletionItemInsertTextModeOptions:
+class ClientCompletionItemInsertTextModeOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    value_set: Sequence[InsertTextMode] = attrs.field()
+    value_set: Sequence[InsertTextMode] = ...
 
 
-@attrs.define
-class ClientSignatureParameterInformationOptions:
+class ClientSignatureParameterInformationOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    label_offset_support: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+    label_offset_support: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
     """The client supports processing label offsets instead of a
     simple label string.
@@ -9663,945 +9283,901 @@ class ClientSignatureParameterInformationOptions:
     # Since: 3.14.0
 
 
-@attrs.define
-class ClientCodeActionKindOptions:
+class ClientCodeActionKindOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    value_set: Sequence[Union[CodeActionKind, str]] = attrs.field()
+    value_set: Sequence[Union[CodeActionKind, str]] = ...
     """The code action kind values the client supports. When this
     property exists the client also guarantees that it will
     handle values outside its set gracefully and falls back
     to a default value when unknown."""
 
 
-@attrs.define
-class ClientDiagnosticsTagOptions:
+class ClientDiagnosticsTagOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    value_set: Sequence[DiagnosticTag] = attrs.field()
+    value_set: Sequence[DiagnosticTag] = ...
     """The tags supported by the client."""
 
 
-@attrs.define
-class ClientSemanticTokensRequestFullDelta:
+class ClientSemanticTokensRequestFullDelta(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0"""
-
     # Since: 3.18.0
 
-    delta: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
-    )
+    delta: Optional[bool] = Field(default=None, exclude_if=_exclude_if_none)
     """The client will send the `textDocument/semanticTokens/full/delta` request if
     the server provides a corresponding handler."""
 
 
-@attrs.define
-class ColorPresentationRequestOptions:
-    work_done_progress: Optional[bool] = attrs.field(
-        validator=attrs.validators.optional(attrs.validators.instance_of(bool)),
-        default=None,
+class ColorPresentationRequestOptions(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    work_done_progress: Optional[bool] = Field(
+        default=None, exclude_if=_exclude_if_none
     )
 
-    document_selector: Optional[Union[DocumentSelector, None]] = attrs.field(
-        default=None
-    )
+    document_selector: Optional[Union[DocumentSelector, None]] = None
     """A document selector to identify the scope of the registration. If set to null
     the document selector provided on the client side will be used."""
 
 
-@attrs.define
-class ResponseError:
-    code: int = attrs.field(validator=validators.integer_validator)
+class ResponseError(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    code: Integer = ...
     """A number indicating the error type that occurred."""
-    message: str = attrs.field(validator=attrs.validators.instance_of(str))
+    message: str = ...
     """A string providing a short description of the error."""
-    data: Optional[LSPAny] = attrs.field(default=None)
+    data: Optional[LSPAny] = Field(default=None, exclude_if=_exclude_if_none)
     """A primitive or structured value that contains additional information
     about the error. Can be omitted."""
 
 
-@attrs.define
-class ResponseErrorMessage:
-    id: Optional[Union[int, str]] = attrs.field(default=None)
+class ResponseErrorMessage(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = Field(default=None, exclude_if=_exclude_if_none)
     """The request id where the error occurred."""
-    error: Optional[ResponseError] = attrs.field(default=None)
+    error: Optional[ResponseError] = None
     """The error object in case a request fails."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
 ImplementationResult = Union[Definition, Sequence[DefinitionLink], None]
 
 
-@attrs.define
-class ImplementationRequest:
+class ImplementationRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to resolve the implementation locations of a symbol at a given text
     document position. The request's parameter is of type {@link TextDocumentPositionParams}
     the response is of type {@link Definition} or a Thenable that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: ImplementationParams = attrs.field()
+    params: ImplementationParams = ...
     method: Literal["textDocument/implementation"] = "textDocument/implementation"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ImplementationResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class ImplementationResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[ImplementationResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[ImplementationResult] = None
+    jsonrpc: str = "2.0"
 
 
 TypeDefinitionResult = Union[Definition, Sequence[DefinitionLink], None]
 
 
-@attrs.define
-class TypeDefinitionRequest:
+class TypeDefinitionRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to resolve the type definition locations of a symbol at a given text
     document position. The request's parameter is of type {@link TextDocumentPositionParams}
     the response is of type {@link Definition} or a Thenable that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: TypeDefinitionParams = attrs.field()
+    params: TypeDefinitionParams = ...
     method: Literal["textDocument/typeDefinition"] = "textDocument/typeDefinition"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class TypeDefinitionResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class TypeDefinitionResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[TypeDefinitionResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[TypeDefinitionResult] = None
+    jsonrpc: str = "2.0"
 
 
 WorkspaceFoldersResult = Union[Sequence[WorkspaceFolder], None]
 
 
-@attrs.define
-class WorkspaceFoldersRequest:
+class WorkspaceFoldersRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The `workspace/workspaceFolders` is sent from the server to the client to fetch the open workspace folders."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: Optional[None] = attrs.field(default=None)
+    params: Optional[None] = Field(default=None, exclude_if=_exclude_if_none)
     method: Literal["workspace/workspaceFolders"] = "workspace/workspaceFolders"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class WorkspaceFoldersResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class WorkspaceFoldersResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[WorkspaceFoldersResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[WorkspaceFoldersResult] = None
+    jsonrpc: str = "2.0"
 
 
 ConfigurationResult = Sequence[LSPAny]
 
 
-@attrs.define
-class ConfigurationRequest:
+class ConfigurationRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The 'workspace/configuration' request is sent from the server to the client to fetch a certain
     configuration setting.
-
+    
     This pull model replaces the old push model were the client signaled configuration change via an
     event. If the server still needs to react to configuration changes (since the server caches the
     result of `workspace/configuration` requests) the server should register for an empty configuration
     change event and empty the cache if such an event is received."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: ConfigurationParams = attrs.field()
+    params: ConfigurationParams = ...
     method: Literal["workspace/configuration"] = "workspace/configuration"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ConfigurationResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class ConfigurationResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: ConfigurationResult = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: ConfigurationResult = None
+    jsonrpc: str = "2.0"
 
 
-DocumentColorResult = Sequence[ColorInformation]
+DocumentColorResult = Union[Sequence[ColorInformation], None]
 
 
-@attrs.define
-class DocumentColorRequest:
+class DocumentColorRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to list all color symbols found in a given text document. The request's
     parameter is of type {@link DocumentColorParams} the
     response is of type {@link ColorInformation ColorInformation[]} or a Thenable
     that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: DocumentColorParams = attrs.field()
+    params: DocumentColorParams = ...
     method: Literal["textDocument/documentColor"] = "textDocument/documentColor"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DocumentColorResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class DocumentColorResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: DocumentColorResult = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[DocumentColorResult] = None
+    jsonrpc: str = "2.0"
 
 
-ColorPresentationResult = Sequence[ColorPresentation]
+ColorPresentationResult = Union[Sequence[ColorPresentation], None]
 
 
-@attrs.define
-class ColorPresentationRequest:
+class ColorPresentationRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to list all presentation for a color. The request's
     parameter is of type {@link ColorPresentationParams} the
     response is of type {@link ColorInformation ColorInformation[]} or a Thenable
     that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: ColorPresentationParams = attrs.field()
+    params: ColorPresentationParams = ...
     method: Literal["textDocument/colorPresentation"] = "textDocument/colorPresentation"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ColorPresentationResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class ColorPresentationResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: ColorPresentationResult = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[ColorPresentationResult] = None
+    jsonrpc: str = "2.0"
 
 
 FoldingRangeResult = Union[Sequence[FoldingRange], None]
 
 
-@attrs.define
-class FoldingRangeRequest:
+class FoldingRangeRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to provide folding ranges in a document. The request's
     parameter is of type {@link FoldingRangeParams}, the
     response is of type {@link FoldingRangeList} or a Thenable
     that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: FoldingRangeParams = attrs.field()
+    params: FoldingRangeParams = ...
     method: Literal["textDocument/foldingRange"] = "textDocument/foldingRange"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class FoldingRangeResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class FoldingRangeResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[FoldingRangeResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[FoldingRangeResult] = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class FoldingRangeRefreshRequest:
+class FoldingRangeRefreshRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.18.0
     @proposed"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: Optional[None] = attrs.field(default=None)
+    params: Optional[None] = Field(default=None, exclude_if=_exclude_if_none)
     method: Literal["workspace/foldingRange/refresh"] = "workspace/foldingRange/refresh"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class FoldingRangeRefreshResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class FoldingRangeRefreshResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: None = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: None = None
+    jsonrpc: str = "2.0"
 
 
 DeclarationResult = Union[Declaration, Sequence[DeclarationLink], None]
 
 
-@attrs.define
-class DeclarationRequest:
+class DeclarationRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to resolve the type definition locations of a symbol at a given text
     document position. The request's parameter is of type {@link TextDocumentPositionParams}
     the response is of type {@link Declaration} or a typed array of {@link DeclarationLink}
     or a Thenable that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: DeclarationParams = attrs.field()
+    params: DeclarationParams = ...
     method: Literal["textDocument/declaration"] = "textDocument/declaration"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DeclarationResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class DeclarationResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[DeclarationResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[DeclarationResult] = None
+    jsonrpc: str = "2.0"
 
 
 SelectionRangeResult = Union[Sequence[SelectionRange], None]
 
 
-@attrs.define
-class SelectionRangeRequest:
+class SelectionRangeRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to provide selection ranges in a document. The request's
     parameter is of type {@link SelectionRangeParams}, the
     response is of type {@link SelectionRange SelectionRange[]} or a Thenable
     that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: SelectionRangeParams = attrs.field()
+    params: SelectionRangeParams = ...
     method: Literal["textDocument/selectionRange"] = "textDocument/selectionRange"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class SelectionRangeResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class SelectionRangeResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[SelectionRangeResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[SelectionRangeResult] = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class WorkDoneProgressCreateRequest:
+class WorkDoneProgressCreateRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The `window/workDoneProgress/create` request is sent from the server to the client to initiate progress
     reporting from the server."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: WorkDoneProgressCreateParams = attrs.field()
+    params: WorkDoneProgressCreateParams = ...
     method: Literal["window/workDoneProgress/create"] = "window/workDoneProgress/create"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class WorkDoneProgressCreateResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class WorkDoneProgressCreateResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: None = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: None = None
+    jsonrpc: str = "2.0"
 
 
 CallHierarchyPrepareResult = Union[Sequence[CallHierarchyItem], None]
 
 
-@attrs.define
-class CallHierarchyPrepareRequest:
+class CallHierarchyPrepareRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to result a `CallHierarchyItem` in a document at a given position.
     Can be used as an input to an incoming or outgoing call hierarchy.
-
+    
     @since 3.16.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: CallHierarchyPrepareParams = attrs.field()
+    params: CallHierarchyPrepareParams = ...
     method: Literal["textDocument/prepareCallHierarchy"] = (
         "textDocument/prepareCallHierarchy"
     )
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CallHierarchyPrepareResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class CallHierarchyPrepareResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[CallHierarchyPrepareResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[CallHierarchyPrepareResult] = None
+    jsonrpc: str = "2.0"
 
 
 CallHierarchyIncomingCallsResult = Union[Sequence[CallHierarchyIncomingCall], None]
 
 
-@attrs.define
-class CallHierarchyIncomingCallsRequest:
+class CallHierarchyIncomingCallsRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to resolve the incoming calls for a given `CallHierarchyItem`.
-
+    
     @since 3.16.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: CallHierarchyIncomingCallsParams = attrs.field()
+    params: CallHierarchyIncomingCallsParams = ...
     method: Literal["callHierarchy/incomingCalls"] = "callHierarchy/incomingCalls"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CallHierarchyIncomingCallsResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class CallHierarchyIncomingCallsResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[CallHierarchyIncomingCallsResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[CallHierarchyIncomingCallsResult] = None
+    jsonrpc: str = "2.0"
 
 
 CallHierarchyOutgoingCallsResult = Union[Sequence[CallHierarchyOutgoingCall], None]
 
 
-@attrs.define
-class CallHierarchyOutgoingCallsRequest:
+class CallHierarchyOutgoingCallsRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to resolve the outgoing calls for a given `CallHierarchyItem`.
-
+    
     @since 3.16.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: CallHierarchyOutgoingCallsParams = attrs.field()
+    params: CallHierarchyOutgoingCallsParams = ...
     method: Literal["callHierarchy/outgoingCalls"] = "callHierarchy/outgoingCalls"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CallHierarchyOutgoingCallsResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class CallHierarchyOutgoingCallsResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[CallHierarchyOutgoingCallsResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[CallHierarchyOutgoingCallsResult] = None
+    jsonrpc: str = "2.0"
 
 
 SemanticTokensResult = Union[SemanticTokens, None]
 
 
-@attrs.define
-class SemanticTokensRequest:
+class SemanticTokensRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: SemanticTokensParams = attrs.field()
+    params: SemanticTokensParams = ...
     method: Literal["textDocument/semanticTokens/full"] = (
         "textDocument/semanticTokens/full"
     )
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class SemanticTokensResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class SemanticTokensResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[SemanticTokensResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[SemanticTokensResult] = None
+    jsonrpc: str = "2.0"
 
 
 SemanticTokensDeltaResult = Union[SemanticTokens, SemanticTokensDelta, None]
 
 
-@attrs.define
-class SemanticTokensDeltaRequest:
+class SemanticTokensDeltaRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: SemanticTokensDeltaParams = attrs.field()
+    params: SemanticTokensDeltaParams = ...
     method: Literal["textDocument/semanticTokens/full/delta"] = (
         "textDocument/semanticTokens/full/delta"
     )
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class SemanticTokensDeltaResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class SemanticTokensDeltaResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[SemanticTokensDeltaResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[SemanticTokensDeltaResult] = None
+    jsonrpc: str = "2.0"
 
 
 SemanticTokensRangeResult = Union[SemanticTokens, None]
 
 
-@attrs.define
-class SemanticTokensRangeRequest:
+class SemanticTokensRangeRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: SemanticTokensRangeParams = attrs.field()
+    params: SemanticTokensRangeParams = ...
     method: Literal["textDocument/semanticTokens/range"] = (
         "textDocument/semanticTokens/range"
     )
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class SemanticTokensRangeResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class SemanticTokensRangeResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[SemanticTokensRangeResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[SemanticTokensRangeResult] = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class SemanticTokensRefreshRequest:
+class SemanticTokensRefreshRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.16.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: Optional[None] = attrs.field(default=None)
+    params: Optional[None] = Field(default=None, exclude_if=_exclude_if_none)
     method: Literal["workspace/semanticTokens/refresh"] = (
         "workspace/semanticTokens/refresh"
     )
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class SemanticTokensRefreshResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class SemanticTokensRefreshResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: None = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: None = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ShowDocumentRequest:
+class ShowDocumentRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to show a document. This request might open an
     external program depending on the value of the URI to open.
     For example a request to open `https://code.visualstudio.com/`
     will very likely open the URI in a WEB browser.
-
+    
     @since 3.16.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: ShowDocumentParams = attrs.field()
+    params: ShowDocumentParams = ...
     method: Literal["window/showDocument"] = "window/showDocument"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ShowDocumentResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class ShowDocumentResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: ShowDocumentResult = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: ShowDocumentResult = None
+    jsonrpc: str = "2.0"
 
 
 LinkedEditingRangeResult = Union[LinkedEditingRanges, None]
 
 
-@attrs.define
-class LinkedEditingRangeRequest:
+class LinkedEditingRangeRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to provide ranges that can be edited together.
-
+    
     @since 3.16.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: LinkedEditingRangeParams = attrs.field()
+    params: LinkedEditingRangeParams = ...
     method: Literal["textDocument/linkedEditingRange"] = (
         "textDocument/linkedEditingRange"
     )
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class LinkedEditingRangeResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class LinkedEditingRangeResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[LinkedEditingRangeResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[LinkedEditingRangeResult] = None
+    jsonrpc: str = "2.0"
 
 
 WillCreateFilesResult = Union[WorkspaceEdit, None]
 
 
-@attrs.define
-class WillCreateFilesRequest:
+class WillCreateFilesRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The will create files request is sent from the client to the server before files are actually
     created as long as the creation is triggered from within the client.
-
+    
     The request can return a `WorkspaceEdit` which will be applied to workspace before the
     files are created. Hence the `WorkspaceEdit` can not manipulate the content of the file
     to be created.
-
+    
     @since 3.16.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: CreateFilesParams = attrs.field()
+    params: CreateFilesParams = ...
     method: Literal["workspace/willCreateFiles"] = "workspace/willCreateFiles"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class WillCreateFilesResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class WillCreateFilesResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[WillCreateFilesResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[WillCreateFilesResult] = None
+    jsonrpc: str = "2.0"
 
 
 WillRenameFilesResult = Union[WorkspaceEdit, None]
 
 
-@attrs.define
-class WillRenameFilesRequest:
+class WillRenameFilesRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The will rename files request is sent from the client to the server before files are actually
     renamed as long as the rename is triggered from within the client.
-
+    
     @since 3.16.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: RenameFilesParams = attrs.field()
+    params: RenameFilesParams = ...
     method: Literal["workspace/willRenameFiles"] = "workspace/willRenameFiles"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class WillRenameFilesResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class WillRenameFilesResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[WillRenameFilesResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[WillRenameFilesResult] = None
+    jsonrpc: str = "2.0"
 
 
 WillDeleteFilesResult = Union[WorkspaceEdit, None]
 
 
-@attrs.define
-class WillDeleteFilesRequest:
+class WillDeleteFilesRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The did delete files notification is sent from the client to the server when
     files were deleted from within the client.
-
+    
     @since 3.16.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: DeleteFilesParams = attrs.field()
+    params: DeleteFilesParams = ...
     method: Literal["workspace/willDeleteFiles"] = "workspace/willDeleteFiles"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class WillDeleteFilesResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class WillDeleteFilesResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[WillDeleteFilesResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[WillDeleteFilesResult] = None
+    jsonrpc: str = "2.0"
 
 
 MonikerResult = Union[Sequence[Moniker], None]
 
 
-@attrs.define
-class MonikerRequest:
+class MonikerRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to get the moniker of a symbol at a given text document position.
     The request parameter is of type {@link TextDocumentPositionParams}.
     The response is of type {@link Moniker Moniker[]} or `null`."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: MonikerParams = attrs.field()
+    params: MonikerParams = ...
     method: Literal["textDocument/moniker"] = "textDocument/moniker"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class MonikerResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class MonikerResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[MonikerResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[MonikerResult] = None
+    jsonrpc: str = "2.0"
 
 
 TypeHierarchyPrepareResult = Union[Sequence[TypeHierarchyItem], None]
 
 
-@attrs.define
-class TypeHierarchyPrepareRequest:
+class TypeHierarchyPrepareRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to result a `TypeHierarchyItem` in a document at a given position.
     Can be used as an input to a subtypes or supertypes type hierarchy.
-
+    
     @since 3.17.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: TypeHierarchyPrepareParams = attrs.field()
+    params: TypeHierarchyPrepareParams = ...
     method: Literal["textDocument/prepareTypeHierarchy"] = (
         "textDocument/prepareTypeHierarchy"
     )
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class TypeHierarchyPrepareResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class TypeHierarchyPrepareResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[TypeHierarchyPrepareResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[TypeHierarchyPrepareResult] = None
+    jsonrpc: str = "2.0"
 
 
 TypeHierarchySupertypesResult = Union[Sequence[TypeHierarchyItem], None]
 
 
-@attrs.define
-class TypeHierarchySupertypesRequest:
+class TypeHierarchySupertypesRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to resolve the supertypes for a given `TypeHierarchyItem`.
-
+    
     @since 3.17.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: TypeHierarchySupertypesParams = attrs.field()
+    params: TypeHierarchySupertypesParams = ...
     method: Literal["typeHierarchy/supertypes"] = "typeHierarchy/supertypes"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class TypeHierarchySupertypesResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class TypeHierarchySupertypesResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[TypeHierarchySupertypesResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[TypeHierarchySupertypesResult] = None
+    jsonrpc: str = "2.0"
 
 
 TypeHierarchySubtypesResult = Union[Sequence[TypeHierarchyItem], None]
 
 
-@attrs.define
-class TypeHierarchySubtypesRequest:
+class TypeHierarchySubtypesRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to resolve the subtypes for a given `TypeHierarchyItem`.
-
+    
     @since 3.17.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: TypeHierarchySubtypesParams = attrs.field()
+    params: TypeHierarchySubtypesParams = ...
     method: Literal["typeHierarchy/subtypes"] = "typeHierarchy/subtypes"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class TypeHierarchySubtypesResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class TypeHierarchySubtypesResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[TypeHierarchySubtypesResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[TypeHierarchySubtypesResult] = None
+    jsonrpc: str = "2.0"
 
 
 InlineValueResult = Union[Sequence[InlineValue], None]
 
 
-@attrs.define
-class InlineValueRequest:
+class InlineValueRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to provide inline values in a document. The request's parameter is of
     type {@link InlineValueParams}, the response is of type
     {@link InlineValue InlineValue[]} or a Thenable that resolves to such.
-
+    
     @since 3.17.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: InlineValueParams = attrs.field()
+    params: InlineValueParams = ...
     method: Literal["textDocument/inlineValue"] = "textDocument/inlineValue"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class InlineValueResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class InlineValueResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[InlineValueResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[InlineValueResult] = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class InlineValueRefreshRequest:
+class InlineValueRefreshRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.17.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: Optional[None] = attrs.field(default=None)
+    params: Optional[None] = Field(default=None, exclude_if=_exclude_if_none)
     method: Literal["workspace/inlineValue/refresh"] = "workspace/inlineValue/refresh"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class InlineValueRefreshResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class InlineValueRefreshResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: None = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: None = None
+    jsonrpc: str = "2.0"
 
 
 InlayHintResult = Union[Sequence[InlayHint], None]
 
 
-@attrs.define
-class InlayHintRequest:
+class InlayHintRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to provide inlay hints in a document. The request's parameter is of
     type {@link InlayHintsParams}, the response is of type
     {@link InlayHint InlayHint[]} or a Thenable that resolves to such.
-
+    
     @since 3.17.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: InlayHintParams = attrs.field()
+    params: InlayHintParams = ...
     method: Literal["textDocument/inlayHint"] = "textDocument/inlayHint"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class InlayHintResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class InlayHintResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[InlayHintResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[InlayHintResult] = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class InlayHintResolveRequest:
+class InlayHintResolveRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to resolve additional properties for an inlay hint.
     The request's parameter is of type {@link InlayHint}, the response is
     of type {@link InlayHint} or a Thenable that resolves to such.
-
+    
     @since 3.17.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: InlayHint = attrs.field()
+    params: InlayHint = ...
     method: Literal["inlayHint/resolve"] = "inlayHint/resolve"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class InlayHintResolveResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class InlayHintResolveResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: InlayHint = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: InlayHint = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class InlayHintRefreshRequest:
+class InlayHintRefreshRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """@since 3.17.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: Optional[None] = attrs.field(default=None)
+    params: Optional[None] = Field(default=None, exclude_if=_exclude_if_none)
     method: Literal["workspace/inlayHint/refresh"] = "workspace/inlayHint/refresh"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class InlayHintRefreshResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class InlayHintRefreshResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: None = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: None = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DocumentDiagnosticRequest:
+class DocumentDiagnosticRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The document diagnostic request definition.
-
+    
     @since 3.17.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: DocumentDiagnosticParams = attrs.field()
+    params: DocumentDiagnosticParams = ...
     method: Literal["textDocument/diagnostic"] = "textDocument/diagnostic"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DocumentDiagnosticResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class DocumentDiagnosticResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: DocumentDiagnosticReport = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: DocumentDiagnosticReport = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class WorkspaceDiagnosticRequest:
+class WorkspaceDiagnosticRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The workspace diagnostic request definition.
-
+    
     @since 3.17.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: WorkspaceDiagnosticParams = attrs.field()
+    params: WorkspaceDiagnosticParams = ...
     method: Literal["workspace/diagnostic"] = "workspace/diagnostic"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class WorkspaceDiagnosticResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class WorkspaceDiagnosticResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: WorkspaceDiagnosticReport = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: WorkspaceDiagnosticReport = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DiagnosticRefreshRequest:
+class DiagnosticRefreshRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The diagnostic refresh request definition.
-
+    
     @since 3.17.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: Optional[None] = attrs.field(default=None)
+    params: Optional[None] = Field(default=None, exclude_if=_exclude_if_none)
     method: Literal["workspace/diagnostic/refresh"] = "workspace/diagnostic/refresh"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DiagnosticRefreshResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class DiagnosticRefreshResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: None = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: None = None
+    jsonrpc: str = "2.0"
 
 
 InlineCompletionResult = Union[
@@ -10609,397 +10185,383 @@ InlineCompletionResult = Union[
 ]
 
 
-@attrs.define
-class InlineCompletionRequest:
+class InlineCompletionRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to provide inline completions in a document. The request's parameter is of
     type {@link InlineCompletionParams}, the response is of type
     {@link InlineCompletion InlineCompletion[]} or a Thenable that resolves to such.
-
+    
     @since 3.18.0
     @proposed"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: InlineCompletionParams = attrs.field()
+    params: InlineCompletionParams = ...
     method: Literal["textDocument/inlineCompletion"] = "textDocument/inlineCompletion"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class InlineCompletionResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class InlineCompletionResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[InlineCompletionResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[InlineCompletionResult] = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class TextDocumentContentRequest:
+class TextDocumentContentRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The `workspace/textDocumentContent` request is sent from the client to the
     server to request the content of a text document.
-
+    
     @since 3.18.0
     @proposed"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: TextDocumentContentParams = attrs.field()
+    params: TextDocumentContentParams = ...
     method: Literal["workspace/textDocumentContent"] = "workspace/textDocumentContent"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class TextDocumentContentResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class TextDocumentContentResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: TextDocumentContentResult = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: TextDocumentContentResult = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class TextDocumentContentRefreshRequest:
+class TextDocumentContentRefreshRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The `workspace/textDocumentContent` request is sent from the server to the client to refresh
     the content of a specific text document.
-
+    
     @since 3.18.0
     @proposed"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: TextDocumentContentRefreshParams = attrs.field()
+    params: TextDocumentContentRefreshParams = ...
     method: Literal["workspace/textDocumentContent/refresh"] = (
         "workspace/textDocumentContent/refresh"
     )
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class TextDocumentContentRefreshResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class TextDocumentContentRefreshResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: None = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: None = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class RegistrationRequest:
+class RegistrationRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The `client/registerCapability` request is sent from the server to the client to register a new capability
     handler on the client side."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: RegistrationParams = attrs.field()
+    params: RegistrationParams = ...
     method: Literal["client/registerCapability"] = "client/registerCapability"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class RegistrationResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class RegistrationResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: None = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: None = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class UnregistrationRequest:
+class UnregistrationRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The `client/unregisterCapability` request is sent from the server to the client to unregister a previously registered capability
     handler on the client side."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: UnregistrationParams = attrs.field()
+    params: UnregistrationParams = ...
     method: Literal["client/unregisterCapability"] = "client/unregisterCapability"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class UnregistrationResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class UnregistrationResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: None = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: None = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class InitializeRequest:
+class InitializeRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The initialize request is sent from the client to the server.
     It is sent once as the request after starting up the server.
     The requests parameter is of type {@link InitializeParams}
     the response if of type {@link InitializeResult} of a Thenable that
     resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: InitializeParams = attrs.field()
+    params: InitializeParams = ...
     method: Literal["initialize"] = "initialize"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class InitializeResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class InitializeResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: InitializeResult = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: InitializeResult = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ShutdownRequest:
+class ShutdownRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A shutdown request is sent from the client to the server.
     It is sent once when the client decides to shutdown the
     server. The only notification that is sent after a shutdown request
     is the exit event."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: Optional[None] = attrs.field(default=None)
+    params: Optional[None] = Field(default=None, exclude_if=_exclude_if_none)
     method: Literal["shutdown"] = "shutdown"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ShutdownResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class ShutdownResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: None = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: None = None
+    jsonrpc: str = "2.0"
 
 
 ShowMessageResult = Union[MessageActionItem, None]
 
 
-@attrs.define
-class ShowMessageRequest:
+class ShowMessageRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The show message request is sent from the server to the client to show a message
     and a set of options actions to the user."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: ShowMessageRequestParams = attrs.field()
+    params: ShowMessageRequestParams = ...
     method: Literal["window/showMessageRequest"] = "window/showMessageRequest"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ShowMessageResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class ShowMessageResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[ShowMessageResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[ShowMessageResult] = None
+    jsonrpc: str = "2.0"
 
 
 WillSaveTextDocumentWaitUntilResult = Union[Sequence[TextEdit], None]
 
 
-@attrs.define
-class WillSaveTextDocumentWaitUntilRequest:
+class WillSaveTextDocumentWaitUntilRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A document will save request is sent from the client to the server before
     the document is actually saved. The request can return an array of TextEdits
     which will be applied to the text document before it is saved. Please note that
     clients might drop results if computing the text edits took too long or if a
     server constantly fails on this request. This is done to keep the save fast and
     reliable."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: WillSaveTextDocumentParams = attrs.field()
+    params: WillSaveTextDocumentParams = ...
     method: Literal["textDocument/willSaveWaitUntil"] = "textDocument/willSaveWaitUntil"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class WillSaveTextDocumentWaitUntilResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class WillSaveTextDocumentWaitUntilResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[WillSaveTextDocumentWaitUntilResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[WillSaveTextDocumentWaitUntilResult] = None
+    jsonrpc: str = "2.0"
 
 
 CompletionResult = Union[Sequence[CompletionItem], CompletionList, None]
 
 
-@attrs.define
-class CompletionRequest:
+class CompletionRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Request to request completion at a given text document position. The request's
     parameter is of type {@link TextDocumentPosition} the response
     is of type {@link CompletionItem CompletionItem[]} or {@link CompletionList}
     or a Thenable that resolves to such.
-
+    
     The request can delay the computation of the {@link CompletionItem.detail `detail`}
     and {@link CompletionItem.documentation `documentation`} properties to the `completionItem/resolve`
     request. However, properties that are needed for the initial sorting and filtering, like `sortText`,
     `filterText`, `insertText`, and `textEdit`, must not be changed during resolve."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: CompletionParams = attrs.field()
+    params: CompletionParams = ...
     method: Literal["textDocument/completion"] = "textDocument/completion"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CompletionResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class CompletionResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[CompletionResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[CompletionResult] = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CompletionResolveRequest:
+class CompletionResolveRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Request to resolve additional information for a given completion item.The request's
     parameter is of type {@link CompletionItem} the response
     is of type {@link CompletionItem} or a Thenable that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: CompletionItem = attrs.field()
+    params: CompletionItem = ...
     method: Literal["completionItem/resolve"] = "completionItem/resolve"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CompletionResolveResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class CompletionResolveResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: CompletionItem = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: CompletionItem = None
+    jsonrpc: str = "2.0"
 
 
 HoverResult = Union[Hover, None]
 
 
-@attrs.define
-class HoverRequest:
+class HoverRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Request to request hover information at a given text document position. The request's
     parameter is of type {@link TextDocumentPosition} the response is of
     type {@link Hover} or a Thenable that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: HoverParams = attrs.field()
+    params: HoverParams = ...
     method: Literal["textDocument/hover"] = "textDocument/hover"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class HoverResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class HoverResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[HoverResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[HoverResult] = None
+    jsonrpc: str = "2.0"
 
 
 SignatureHelpResult = Union[SignatureHelp, None]
 
 
-@attrs.define
-class SignatureHelpRequest:
-    id: Union[int, str] = attrs.field()
+class SignatureHelpRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    id: Union[int, str] = ...
     """The request id."""
-    params: SignatureHelpParams = attrs.field()
+    params: SignatureHelpParams = ...
     method: Literal["textDocument/signatureHelp"] = "textDocument/signatureHelp"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class SignatureHelpResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class SignatureHelpResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[SignatureHelpResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[SignatureHelpResult] = None
+    jsonrpc: str = "2.0"
 
 
 DefinitionResult = Union[Definition, Sequence[DefinitionLink], None]
 
 
-@attrs.define
-class DefinitionRequest:
+class DefinitionRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to resolve the definition location of a symbol at a given text
     document position. The request's parameter is of type {@link TextDocumentPosition}
     the response is of either type {@link Definition} or a typed array of
     {@link DefinitionLink} or a Thenable that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: DefinitionParams = attrs.field()
+    params: DefinitionParams = ...
     method: Literal["textDocument/definition"] = "textDocument/definition"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DefinitionResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class DefinitionResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[DefinitionResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[DefinitionResult] = None
+    jsonrpc: str = "2.0"
 
 
 ReferencesResult = Union[Sequence[Location], None]
 
 
-@attrs.define
-class ReferencesRequest:
+class ReferencesRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to resolve project-wide references for the symbol denoted
     by the given text document position. The request's parameter is of
     type {@link ReferenceParams} the response is of type
     {@link Location Location[]} or a Thenable that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: ReferenceParams = attrs.field()
+    params: ReferenceParams = ...
     method: Literal["textDocument/references"] = "textDocument/references"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ReferencesResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class ReferencesResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[ReferencesResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[ReferencesResult] = None
+    jsonrpc: str = "2.0"
 
 
 DocumentHighlightResult = Union[Sequence[DocumentHighlight], None]
 
 
-@attrs.define
-class DocumentHighlightRequest:
+class DocumentHighlightRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Request to resolve a {@link DocumentHighlight} for a given
     text document position. The request's parameter is of type {@link TextDocumentPosition}
     the request response is an array of type {@link DocumentHighlight}
     or a Thenable that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: DocumentHighlightParams = attrs.field()
+    params: DocumentHighlightParams = ...
     method: Literal["textDocument/documentHighlight"] = "textDocument/documentHighlight"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DocumentHighlightResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class DocumentHighlightResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[DocumentHighlightResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[DocumentHighlightResult] = None
+    jsonrpc: str = "2.0"
 
 
 DocumentSymbolResult = Union[
@@ -11007,72 +10569,69 @@ DocumentSymbolResult = Union[
 ]
 
 
-@attrs.define
-class DocumentSymbolRequest:
+class DocumentSymbolRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to list all symbols found in a given text document. The request's
     parameter is of type {@link TextDocumentIdentifier} the
     response is of type {@link SymbolInformation SymbolInformation[]} or a Thenable
     that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: DocumentSymbolParams = attrs.field()
+    params: DocumentSymbolParams = ...
     method: Literal["textDocument/documentSymbol"] = "textDocument/documentSymbol"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DocumentSymbolResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class DocumentSymbolResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[DocumentSymbolResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[DocumentSymbolResult] = None
+    jsonrpc: str = "2.0"
 
 
 CodeActionResult = Union[Sequence[Union[Command, CodeAction]], None]
 
 
-@attrs.define
-class CodeActionRequest:
+class CodeActionRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to provide commands for the given text document and range."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: CodeActionParams = attrs.field()
+    params: CodeActionParams = ...
     method: Literal["textDocument/codeAction"] = "textDocument/codeAction"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CodeActionResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class CodeActionResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[CodeActionResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[CodeActionResult] = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CodeActionResolveRequest:
+class CodeActionResolveRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Request to resolve additional information for a given code action.The request's
     parameter is of type {@link CodeAction} the response
     is of type {@link CodeAction} or a Thenable that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: CodeAction = attrs.field()
+    params: CodeAction = ...
     method: Literal["codeAction/resolve"] = "codeAction/resolve"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CodeActionResolveResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class CodeActionResolveResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: CodeAction = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: CodeAction = None
+    jsonrpc: str = "2.0"
 
 
 WorkspaceSymbolResult = Union[
@@ -11080,570 +10639,501 @@ WorkspaceSymbolResult = Union[
 ]
 
 
-@attrs.define
-class WorkspaceSymbolRequest:
+class WorkspaceSymbolRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to list project-wide symbols matching the query string given
     by the {@link WorkspaceSymbolParams}. The response is
     of type {@link SymbolInformation SymbolInformation[]} or a Thenable that
     resolves to such.
-
+    
     @since 3.17.0 - support for WorkspaceSymbol in the returned data. Clients
      need to advertise support for WorkspaceSymbols via the client capability
      `workspace.symbol.resolveSupport`."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: WorkspaceSymbolParams = attrs.field()
+    params: WorkspaceSymbolParams = ...
     method: Literal["workspace/symbol"] = "workspace/symbol"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class WorkspaceSymbolResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class WorkspaceSymbolResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[WorkspaceSymbolResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[WorkspaceSymbolResult] = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class WorkspaceSymbolResolveRequest:
+class WorkspaceSymbolResolveRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to resolve the range inside the workspace
     symbol's location.
-
+    
     @since 3.17.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: WorkspaceSymbol = attrs.field()
+    params: WorkspaceSymbol = ...
     method: Literal["workspaceSymbol/resolve"] = "workspaceSymbol/resolve"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class WorkspaceSymbolResolveResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class WorkspaceSymbolResolveResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: WorkspaceSymbol = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: WorkspaceSymbol = None
+    jsonrpc: str = "2.0"
 
 
 CodeLensResult = Union[Sequence[CodeLens], None]
 
 
-@attrs.define
-class CodeLensRequest:
+class CodeLensRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to provide code lens for the given text document."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: CodeLensParams = attrs.field()
+    params: CodeLensParams = ...
     method: Literal["textDocument/codeLens"] = "textDocument/codeLens"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CodeLensResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class CodeLensResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[CodeLensResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[CodeLensResult] = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CodeLensResolveRequest:
+class CodeLensResolveRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to resolve a command for a given code lens."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: CodeLens = attrs.field()
+    params: CodeLens = ...
     method: Literal["codeLens/resolve"] = "codeLens/resolve"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CodeLensResolveResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class CodeLensResolveResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: CodeLens = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: CodeLens = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CodeLensRefreshRequest:
+class CodeLensRefreshRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to refresh all code actions
-
+    
     @since 3.16.0"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: Optional[None] = attrs.field(default=None)
+    params: Optional[None] = Field(default=None, exclude_if=_exclude_if_none)
     method: Literal["workspace/codeLens/refresh"] = "workspace/codeLens/refresh"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CodeLensRefreshResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class CodeLensRefreshResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: None = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: None = None
+    jsonrpc: str = "2.0"
 
 
 DocumentLinkResult = Union[Sequence[DocumentLink], None]
 
 
-@attrs.define
-class DocumentLinkRequest:
+class DocumentLinkRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to provide document links"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: DocumentLinkParams = attrs.field()
+    params: DocumentLinkParams = ...
     method: Literal["textDocument/documentLink"] = "textDocument/documentLink"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DocumentLinkResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class DocumentLinkResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[DocumentLinkResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[DocumentLinkResult] = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DocumentLinkResolveRequest:
+class DocumentLinkResolveRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Request to resolve additional information for a given document link. The request's
     parameter is of type {@link DocumentLink} the response
     is of type {@link DocumentLink} or a Thenable that resolves to such."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: DocumentLink = attrs.field()
+    params: DocumentLink = ...
     method: Literal["documentLink/resolve"] = "documentLink/resolve"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DocumentLinkResolveResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class DocumentLinkResolveResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: DocumentLink = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: DocumentLink = None
+    jsonrpc: str = "2.0"
 
 
 DocumentFormattingResult = Union[Sequence[TextEdit], None]
 
 
-@attrs.define
-class DocumentFormattingRequest:
+class DocumentFormattingRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to format a whole document."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: DocumentFormattingParams = attrs.field()
+    params: DocumentFormattingParams = ...
     method: Literal["textDocument/formatting"] = "textDocument/formatting"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DocumentFormattingResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class DocumentFormattingResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[DocumentFormattingResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[DocumentFormattingResult] = None
+    jsonrpc: str = "2.0"
 
 
 DocumentRangeFormattingResult = Union[Sequence[TextEdit], None]
 
 
-@attrs.define
-class DocumentRangeFormattingRequest:
+class DocumentRangeFormattingRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to format a range in a document."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: DocumentRangeFormattingParams = attrs.field()
+    params: DocumentRangeFormattingParams = ...
     method: Literal["textDocument/rangeFormatting"] = "textDocument/rangeFormatting"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DocumentRangeFormattingResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class DocumentRangeFormattingResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[DocumentRangeFormattingResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[DocumentRangeFormattingResult] = None
+    jsonrpc: str = "2.0"
 
 
 DocumentRangesFormattingResult = Union[Sequence[TextEdit], None]
 
 
-@attrs.define
-class DocumentRangesFormattingRequest:
+class DocumentRangesFormattingRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to format ranges in a document.
-
+    
     @since 3.18.0
     @proposed"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: DocumentRangesFormattingParams = attrs.field()
+    params: DocumentRangesFormattingParams = ...
     method: Literal["textDocument/rangesFormatting"] = "textDocument/rangesFormatting"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DocumentRangesFormattingResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class DocumentRangesFormattingResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[DocumentRangesFormattingResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[DocumentRangesFormattingResult] = None
+    jsonrpc: str = "2.0"
 
 
 DocumentOnTypeFormattingResult = Union[Sequence[TextEdit], None]
 
 
-@attrs.define
-class DocumentOnTypeFormattingRequest:
+class DocumentOnTypeFormattingRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to format a document on type."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: DocumentOnTypeFormattingParams = attrs.field()
+    params: DocumentOnTypeFormattingParams = ...
     method: Literal["textDocument/onTypeFormatting"] = "textDocument/onTypeFormatting"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DocumentOnTypeFormattingResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class DocumentOnTypeFormattingResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[DocumentOnTypeFormattingResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[DocumentOnTypeFormattingResult] = None
+    jsonrpc: str = "2.0"
 
 
 RenameResult = Union[WorkspaceEdit, None]
 
 
-@attrs.define
-class RenameRequest:
+class RenameRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to rename a symbol."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: RenameParams = attrs.field()
+    params: RenameParams = ...
     method: Literal["textDocument/rename"] = "textDocument/rename"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class RenameResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class RenameResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[RenameResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[RenameResult] = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class PrepareRenameRequest:
+class PrepareRenameRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request to test and perform the setup necessary for a rename.
-
+    
     @since 3.16 - support for default behavior"""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: PrepareRenameParams = attrs.field()
+    params: PrepareRenameParams = ...
     method: Literal["textDocument/prepareRename"] = "textDocument/prepareRename"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class PrepareRenameResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class PrepareRenameResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[PrepareRenameResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[PrepareRenameResult] = None
+    jsonrpc: str = "2.0"
 
 
 ExecuteCommandResult = Union[LSPAny, None]
 
 
-@attrs.define
-class ExecuteCommandRequest:
+class ExecuteCommandRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request send from the client to the server to execute a command. The request might return
     a workspace edit which the client will apply to the workspace."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: ExecuteCommandParams = attrs.field()
+    params: ExecuteCommandParams = ...
     method: Literal["workspace/executeCommand"] = "workspace/executeCommand"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ExecuteCommandResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class ExecuteCommandResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: Optional[ExecuteCommandResult] = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: Optional[ExecuteCommandResult] = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ApplyWorkspaceEditRequest:
+class ApplyWorkspaceEditRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A request sent from the server to the client to modified certain resources."""
-
-    id: Union[int, str] = attrs.field()
+    id: Union[int, str] = ...
     """The request id."""
-    params: ApplyWorkspaceEditParams = attrs.field()
+    params: ApplyWorkspaceEditParams = ...
     method: Literal["workspace/applyEdit"] = "workspace/applyEdit"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ApplyWorkspaceEditResponse:
-    id: Optional[Union[int, str]] = attrs.field()
+class ApplyWorkspaceEditResponse(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+    id: Optional[Union[int, str]] = ...
     """The request id."""
-    result: ApplyWorkspaceEditResult = attrs.field(default=None)
-    jsonrpc: str = attrs.field(default="2.0")
+    result: ApplyWorkspaceEditResult = None
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DidChangeWorkspaceFoldersNotification:
+class DidChangeWorkspaceFoldersNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The `workspace/didChangeWorkspaceFolders` notification is sent from the client to the server when the workspace
     folder configuration changes."""
-
-    params: DidChangeWorkspaceFoldersParams = attrs.field()
-    method: Literal["workspace/didChangeWorkspaceFolders"] = attrs.field(
-        validator=attrs.validators.in_(["workspace/didChangeWorkspaceFolders"]),
-        default="workspace/didChangeWorkspaceFolders",
+    params: DidChangeWorkspaceFoldersParams = ...
+    method: Literal["workspace/didChangeWorkspaceFolders"] = (
+        "workspace/didChangeWorkspaceFolders"
     )
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class WorkDoneProgressCancelNotification:
+class WorkDoneProgressCancelNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The `window/workDoneProgress/cancel` notification is sent from  the client to the server to cancel a progress
     initiated on the server side."""
-
-    params: WorkDoneProgressCancelParams = attrs.field()
-    method: Literal["window/workDoneProgress/cancel"] = attrs.field(
-        validator=attrs.validators.in_(["window/workDoneProgress/cancel"]),
-        default="window/workDoneProgress/cancel",
-    )
+    params: WorkDoneProgressCancelParams = ...
+    method: Literal["window/workDoneProgress/cancel"] = "window/workDoneProgress/cancel"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DidCreateFilesNotification:
+class DidCreateFilesNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The did create files notification is sent from the client to the server when
     files were created from within the client.
-
+    
     @since 3.16.0"""
-
-    params: CreateFilesParams = attrs.field()
-    method: Literal["workspace/didCreateFiles"] = attrs.field(
-        validator=attrs.validators.in_(["workspace/didCreateFiles"]),
-        default="workspace/didCreateFiles",
-    )
+    params: CreateFilesParams = ...
+    method: Literal["workspace/didCreateFiles"] = "workspace/didCreateFiles"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DidRenameFilesNotification:
+class DidRenameFilesNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The did rename files notification is sent from the client to the server when
     files were renamed from within the client.
-
+    
     @since 3.16.0"""
-
-    params: RenameFilesParams = attrs.field()
-    method: Literal["workspace/didRenameFiles"] = attrs.field(
-        validator=attrs.validators.in_(["workspace/didRenameFiles"]),
-        default="workspace/didRenameFiles",
-    )
+    params: RenameFilesParams = ...
+    method: Literal["workspace/didRenameFiles"] = "workspace/didRenameFiles"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DidDeleteFilesNotification:
+class DidDeleteFilesNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The will delete files request is sent from the client to the server before files are actually
     deleted as long as the deletion is triggered from within the client.
-
+    
     @since 3.16.0"""
-
-    params: DeleteFilesParams = attrs.field()
-    method: Literal["workspace/didDeleteFiles"] = attrs.field(
-        validator=attrs.validators.in_(["workspace/didDeleteFiles"]),
-        default="workspace/didDeleteFiles",
-    )
+    params: DeleteFilesParams = ...
+    method: Literal["workspace/didDeleteFiles"] = "workspace/didDeleteFiles"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DidOpenNotebookDocumentNotification:
+class DidOpenNotebookDocumentNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A notification sent when a notebook opens.
-
+    
     @since 3.17.0"""
-
-    params: DidOpenNotebookDocumentParams = attrs.field()
-    method: Literal["notebookDocument/didOpen"] = attrs.field(
-        validator=attrs.validators.in_(["notebookDocument/didOpen"]),
-        default="notebookDocument/didOpen",
-    )
+    params: DidOpenNotebookDocumentParams = ...
+    method: Literal["notebookDocument/didOpen"] = "notebookDocument/didOpen"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DidChangeNotebookDocumentNotification:
-    params: DidChangeNotebookDocumentParams = attrs.field()
-    method: Literal["notebookDocument/didChange"] = attrs.field(
-        validator=attrs.validators.in_(["notebookDocument/didChange"]),
-        default="notebookDocument/didChange",
-    )
+class DidChangeNotebookDocumentNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    params: DidChangeNotebookDocumentParams = ...
+    method: Literal["notebookDocument/didChange"] = "notebookDocument/didChange"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DidSaveNotebookDocumentNotification:
+class DidSaveNotebookDocumentNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A notification sent when a notebook document is saved.
-
+    
     @since 3.17.0"""
-
-    params: DidSaveNotebookDocumentParams = attrs.field()
-    method: Literal["notebookDocument/didSave"] = attrs.field(
-        validator=attrs.validators.in_(["notebookDocument/didSave"]),
-        default="notebookDocument/didSave",
-    )
+    params: DidSaveNotebookDocumentParams = ...
+    method: Literal["notebookDocument/didSave"] = "notebookDocument/didSave"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DidCloseNotebookDocumentNotification:
+class DidCloseNotebookDocumentNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A notification sent when a notebook closes.
-
+    
     @since 3.17.0"""
-
-    params: DidCloseNotebookDocumentParams = attrs.field()
-    method: Literal["notebookDocument/didClose"] = attrs.field(
-        validator=attrs.validators.in_(["notebookDocument/didClose"]),
-        default="notebookDocument/didClose",
-    )
+    params: DidCloseNotebookDocumentParams = ...
+    method: Literal["notebookDocument/didClose"] = "notebookDocument/didClose"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class InitializedNotification:
+class InitializedNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The initialized notification is sent from the client to the
     server after the client is fully initialized and the server
     is allowed to send requests from the server to the client."""
-
-    params: InitializedParams = attrs.field()
-    method: Literal["initialized"] = attrs.field(
-        validator=attrs.validators.in_(["initialized"]),
-        default="initialized",
-    )
+    params: InitializedParams = ...
+    method: Literal["initialized"] = "initialized"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ExitNotification:
+class ExitNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The exit event is sent from the client to the server to
     ask the server to exit its process."""
-
-    params: Optional[None] = attrs.field(default=None)
-    method: Literal["exit"] = attrs.field(
-        validator=attrs.validators.in_(["exit"]),
-        default="exit",
-    )
+    params: Optional[None] = Field(default=None, exclude_if=_exclude_if_none)
+    method: Literal["exit"] = "exit"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DidChangeConfigurationNotification:
+class DidChangeConfigurationNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The configuration change notification is sent from the client to the server
     when the client's configuration has changed. The notification contains
     the changed configuration as defined by the language client."""
-
-    params: DidChangeConfigurationParams = attrs.field()
-    method: Literal["workspace/didChangeConfiguration"] = attrs.field(
-        validator=attrs.validators.in_(["workspace/didChangeConfiguration"]),
-        default="workspace/didChangeConfiguration",
+    params: DidChangeConfigurationParams = ...
+    method: Literal["workspace/didChangeConfiguration"] = (
+        "workspace/didChangeConfiguration"
     )
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ShowMessageNotification:
+class ShowMessageNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The show message notification is sent from a server to a client to ask
     the client to display a particular message in the user interface."""
-
-    params: ShowMessageParams = attrs.field()
-    method: Literal["window/showMessage"] = attrs.field(
-        validator=attrs.validators.in_(["window/showMessage"]),
-        default="window/showMessage",
-    )
+    params: ShowMessageParams = ...
+    method: Literal["window/showMessage"] = "window/showMessage"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class LogMessageNotification:
+class LogMessageNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The log message notification is sent from the server to the client to ask
     the client to log a particular message."""
-
-    params: LogMessageParams = attrs.field()
-    method: Literal["window/logMessage"] = attrs.field(
-        validator=attrs.validators.in_(["window/logMessage"]),
-        default="window/logMessage",
-    )
+    params: LogMessageParams = ...
+    method: Literal["window/logMessage"] = "window/logMessage"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class TelemetryEventNotification:
+class TelemetryEventNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The telemetry event notification is sent from the server to the client to ask
     the client to log telemetry data."""
-
-    params: LSPAny = attrs.field()
-    method: Literal["telemetry/event"] = attrs.field(
-        validator=attrs.validators.in_(["telemetry/event"]),
-        default="telemetry/event",
-    )
+    params: LSPAny = ...
+    method: Literal["telemetry/event"] = "telemetry/event"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DidOpenTextDocumentNotification:
+class DidOpenTextDocumentNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The document open notification is sent from the client to the server to signal
     newly opened text documents. The document's truth is now managed by the client
     and the server must not try to read the document's truth using the document's
@@ -11652,32 +11142,24 @@ class DidOpenTextDocumentNotification:
     be sent more than once without a corresponding close notification send before.
     This means open and close notification must be balanced and the max open count
     is one."""
-
-    params: DidOpenTextDocumentParams = attrs.field()
-    method: Literal["textDocument/didOpen"] = attrs.field(
-        validator=attrs.validators.in_(["textDocument/didOpen"]),
-        default="textDocument/didOpen",
-    )
+    params: DidOpenTextDocumentParams = ...
+    method: Literal["textDocument/didOpen"] = "textDocument/didOpen"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DidChangeTextDocumentNotification:
+class DidChangeTextDocumentNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The document change notification is sent from the client to the server to signal
     changes to a text document."""
-
-    params: DidChangeTextDocumentParams = attrs.field()
-    method: Literal["textDocument/didChange"] = attrs.field(
-        validator=attrs.validators.in_(["textDocument/didChange"]),
-        default="textDocument/didChange",
-    )
+    params: DidChangeTextDocumentParams = ...
+    method: Literal["textDocument/didChange"] = "textDocument/didChange"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DidCloseTextDocumentNotification:
+class DidCloseTextDocumentNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The document close notification is sent from the client to the server when
     the document got closed in the client. The document's truth now exists where
     the document's uri points to (e.g. if the document's uri is a file uri the
@@ -11685,114 +11167,90 @@ class DidCloseTextDocumentNotification:
     is about managing the document's content. Receiving a close notification
     doesn't mean that the document was open in an editor before. A close
     notification requires a previous open notification to be sent."""
-
-    params: DidCloseTextDocumentParams = attrs.field()
-    method: Literal["textDocument/didClose"] = attrs.field(
-        validator=attrs.validators.in_(["textDocument/didClose"]),
-        default="textDocument/didClose",
-    )
+    params: DidCloseTextDocumentParams = ...
+    method: Literal["textDocument/didClose"] = "textDocument/didClose"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DidSaveTextDocumentNotification:
+class DidSaveTextDocumentNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The document save notification is sent from the client to the server when
     the document got saved in the client."""
-
-    params: DidSaveTextDocumentParams = attrs.field()
-    method: Literal["textDocument/didSave"] = attrs.field(
-        validator=attrs.validators.in_(["textDocument/didSave"]),
-        default="textDocument/didSave",
-    )
+    params: DidSaveTextDocumentParams = ...
+    method: Literal["textDocument/didSave"] = "textDocument/didSave"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class WillSaveTextDocumentNotification:
+class WillSaveTextDocumentNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """A document will save notification is sent from the client to the server before
     the document is actually saved."""
-
-    params: WillSaveTextDocumentParams = attrs.field()
-    method: Literal["textDocument/willSave"] = attrs.field(
-        validator=attrs.validators.in_(["textDocument/willSave"]),
-        default="textDocument/willSave",
-    )
+    params: WillSaveTextDocumentParams = ...
+    method: Literal["textDocument/willSave"] = "textDocument/willSave"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class DidChangeWatchedFilesNotification:
+class DidChangeWatchedFilesNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """The watched files notification is sent from the client to the server when
     the client detects changes to file watched by the language client."""
-
-    params: DidChangeWatchedFilesParams = attrs.field()
-    method: Literal["workspace/didChangeWatchedFiles"] = attrs.field(
-        validator=attrs.validators.in_(["workspace/didChangeWatchedFiles"]),
-        default="workspace/didChangeWatchedFiles",
+    params: DidChangeWatchedFilesParams = ...
+    method: Literal["workspace/didChangeWatchedFiles"] = (
+        "workspace/didChangeWatchedFiles"
     )
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class PublishDiagnosticsNotification:
+class PublishDiagnosticsNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
     """Diagnostics notification are sent from the server to the client to signal
     results of validation runs."""
-
-    params: PublishDiagnosticsParams = attrs.field()
-    method: Literal["textDocument/publishDiagnostics"] = attrs.field(
-        validator=attrs.validators.in_(["textDocument/publishDiagnostics"]),
-        default="textDocument/publishDiagnostics",
+    params: PublishDiagnosticsParams = ...
+    method: Literal["textDocument/publishDiagnostics"] = (
+        "textDocument/publishDiagnostics"
     )
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class SetTraceNotification:
-    params: SetTraceParams = attrs.field()
-    method: Literal["$/setTrace"] = attrs.field(
-        validator=attrs.validators.in_(["$/setTrace"]),
-        default="$/setTrace",
-    )
+class SetTraceNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    params: SetTraceParams = ...
+    method: Literal["$/setTrace"] = "$/setTrace"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class LogTraceNotification:
-    params: LogTraceParams = attrs.field()
-    method: Literal["$/logTrace"] = attrs.field(
-        validator=attrs.validators.in_(["$/logTrace"]),
-        default="$/logTrace",
-    )
+class LogTraceNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    params: LogTraceParams = ...
+    method: Literal["$/logTrace"] = "$/logTrace"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class CancelNotification:
-    params: CancelParams = attrs.field()
-    method: Literal["$/cancelRequest"] = attrs.field(
-        validator=attrs.validators.in_(["$/cancelRequest"]),
-        default="$/cancelRequest",
-    )
+class CancelNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    params: CancelParams = ...
+    method: Literal["$/cancelRequest"] = "$/cancelRequest"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
-@attrs.define
-class ProgressNotification:
-    params: ProgressParams = attrs.field()
-    method: Literal["$/progress"] = attrs.field(
-        validator=attrs.validators.in_(["$/progress"]),
-        default="$/progress",
-    )
+class ProgressNotification(BaseModel):
+    model_config = ConfigDict(alias_generator=_to_camel_case, populate_by_name=True)
+
+    params: ProgressParams = ...
+    method: Literal["$/progress"] = "$/progress"
     """The method to be invoked."""
-    jsonrpc: str = attrs.field(default="2.0")
+    jsonrpc: str = "2.0"
 
 
 @enum.unique

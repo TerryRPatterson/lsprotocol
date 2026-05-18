@@ -7,7 +7,6 @@ from typing import List, Union
 
 import pytest
 
-import lsprotocol.converters as cv
 import lsprotocol.types as lsp
 
 TEST_DATA_ROOT = pathlib.Path(__file__).parent.parent.parent / "packages" / "testdata"
@@ -18,9 +17,6 @@ def get_all_json_files(root: Union[pathlib.Path, str]) -> List[pathlib.Path]:
     return list(root_path.glob("**/*.json"))
 
 
-converter = cv.get_converter()
-
-
 @pytest.mark.parametrize("json_file", get_all_json_files(TEST_DATA_ROOT))
 def test_generated_data(json_file: str) -> None:
     type_name, result_type, _ = json_file.name.split("-", 2)
@@ -28,7 +24,7 @@ def test_generated_data(json_file: str) -> None:
     data = json.loads(json_file.read_text(encoding="utf-8"))
 
     try:
-        converter.structure(data, lsp_type)
+        lsp_type.model_validate(data)
         assert result_type == "True", "Expected error, but succeeded structuring"
     except Exception:
         assert result_type == "False", "Expected success, but failed structuring"

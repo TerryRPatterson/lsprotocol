@@ -10,20 +10,90 @@ from lsprotocol import types as lsp
 @pytest.mark.parametrize(
     ("a", "b", "comp", "expected"),
     [
-        (lsp.Position(1, 10), lsp.Position(1, 10), "==", True),
-        (lsp.Position(1, 10), lsp.Position(1, 11), "==", False),
-        (lsp.Position(1, 10), lsp.Position(1, 11), "!=", True),
-        (lsp.Position(1, 10), lsp.Position(2, 20), "!=", True),
-        (lsp.Position(2, 10), lsp.Position(1, 10), ">", True),
-        (lsp.Position(2, 10), lsp.Position(1, 10), ">=", True),
-        (lsp.Position(1, 11), lsp.Position(1, 10), ">", True),
-        (lsp.Position(1, 11), lsp.Position(1, 10), ">=", True),
-        (lsp.Position(1, 10), lsp.Position(1, 10), ">=", True),
-        (lsp.Position(1, 10), lsp.Position(2, 10), "<", True),
-        (lsp.Position(1, 10), lsp.Position(2, 10), "<=", True),
-        (lsp.Position(1, 10), lsp.Position(1, 10), "<=", True),
-        (lsp.Position(1, 10), lsp.Position(1, 11), "<", True),
-        (lsp.Position(1, 10), lsp.Position(1, 11), "<=", True),
+        (
+            lsp.Position(line=1, character=10),
+            lsp.Position(line=1, character=10),
+            "==",
+            True,
+        ),
+        (
+            lsp.Position(line=1, character=10),
+            lsp.Position(line=1, character=11),
+            "==",
+            False,
+        ),
+        (
+            lsp.Position(line=1, character=10),
+            lsp.Position(line=1, character=11),
+            "!=",
+            True,
+        ),
+        (
+            lsp.Position(line=1, character=10),
+            lsp.Position(line=2, character=20),
+            "!=",
+            True,
+        ),
+        (
+            lsp.Position(line=2, character=10),
+            lsp.Position(line=1, character=10),
+            ">",
+            True,
+        ),
+        (
+            lsp.Position(line=2, character=10),
+            lsp.Position(line=1, character=10),
+            ">=",
+            True,
+        ),
+        (
+            lsp.Position(line=1, character=11),
+            lsp.Position(line=1, character=10),
+            ">",
+            True,
+        ),
+        (
+            lsp.Position(line=1, character=11),
+            lsp.Position(line=1, character=10),
+            ">=",
+            True,
+        ),
+        (
+            lsp.Position(line=1, character=10),
+            lsp.Position(line=1, character=10),
+            ">=",
+            True,
+        ),
+        (
+            lsp.Position(line=1, character=10),
+            lsp.Position(line=2, character=10),
+            "<",
+            True,
+        ),
+        (
+            lsp.Position(line=1, character=10),
+            lsp.Position(line=2, character=10),
+            "<=",
+            True,
+        ),
+        (
+            lsp.Position(line=1, character=10),
+            lsp.Position(line=1, character=10),
+            "<=",
+            True,
+        ),
+        (
+            lsp.Position(line=1, character=10),
+            lsp.Position(line=1, character=11),
+            "<",
+            True,
+        ),
+        (
+            lsp.Position(line=1, character=10),
+            lsp.Position(line=1, character=11),
+            "<=",
+            True,
+        ),
     ],
 )
 def test_position_comparison(
@@ -45,5 +115,5 @@ def test_position_comparison(
 
 
 def test_position_repr():
-    p = lsp.Position(1, 23)
+    p = lsp.Position(line=1, character=23)
     hamcrest.assert_that(f"{p!r}", hamcrest.is_("1:23"))

@@ -7,36 +7,24 @@ import pytest
 from lsprotocol import types as lsp
 
 
+def _pos(line, char):
+    return lsp.Position(line=line, character=char)
+
+
+def _range(sl, sc, el, ec):
+    return lsp.Range(start=_pos(sl, sc), end=_pos(el, ec))
+
+
+def _loc(uri, sl, sc, el, ec):
+    return lsp.Location(uri=uri, range=_range(sl, sc, el, ec))
+
+
 @pytest.mark.parametrize(
     ("a", "b", "expected"),
     [
-        (
-            lsp.Location(
-                "some_path", lsp.Range(lsp.Position(1, 23), lsp.Position(4, 56))
-            ),
-            lsp.Location(
-                "some_path", lsp.Range(lsp.Position(1, 23), lsp.Position(4, 56))
-            ),
-            True,
-        ),
-        (
-            lsp.Location(
-                "some_path", lsp.Range(lsp.Position(1, 23), lsp.Position(4, 56))
-            ),
-            lsp.Location(
-                "some_path2", lsp.Range(lsp.Position(1, 23), lsp.Position(4, 56))
-            ),
-            False,
-        ),
-        (
-            lsp.Location(
-                "some_path", lsp.Range(lsp.Position(1, 23), lsp.Position(4, 56))
-            ),
-            lsp.Location(
-                "some_path", lsp.Range(lsp.Position(1, 23), lsp.Position(8, 91))
-            ),
-            False,
-        ),
+        (_loc("some_path", 1, 23, 4, 56), _loc("some_path", 1, 23, 4, 56), True),
+        (_loc("some_path", 1, 23, 4, 56), _loc("some_path2", 1, 23, 4, 56), False),
+        (_loc("some_path", 1, 23, 4, 56), _loc("some_path", 1, 23, 8, 91), False),
     ],
 )
 def test_location_equality(a, b, expected):
@@ -44,5 +32,5 @@ def test_location_equality(a, b, expected):
 
 
 def test_location_repr():
-    a = lsp.Location("some_path", lsp.Range(lsp.Position(1, 23), lsp.Position(4, 56)))
+    a = _loc("some_path", 1, 23, 4, 56)
     hamcrest.assert_that(f"{a!r}", hamcrest.is_("some_path:1:23-4:56"))

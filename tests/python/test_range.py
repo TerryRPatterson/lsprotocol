@@ -7,24 +7,20 @@ import pytest
 from lsprotocol import types as lsp
 
 
+def _pos(line, char):
+    return lsp.Position(line=line, character=char)
+
+
+def _range(sl, sc, el, ec):
+    return lsp.Range(start=_pos(sl, sc), end=_pos(el, ec))
+
+
 @pytest.mark.parametrize(
     ("a", "b", "expected"),
     [
-        (
-            lsp.Range(lsp.Position(1, 23), lsp.Position(4, 56)),
-            lsp.Range(lsp.Position(1, 23), lsp.Position(4, 56)),
-            True,
-        ),
-        (
-            lsp.Range(lsp.Position(1, 23), lsp.Position(4, 56)),
-            lsp.Range(lsp.Position(1, 23), lsp.Position(4, 57)),
-            False,
-        ),
-        (
-            lsp.Range(lsp.Position(1, 23), lsp.Position(4, 56)),
-            lsp.Range(lsp.Position(1, 23), lsp.Position(7, 56)),
-            False,
-        ),
+        (_range(1, 23, 4, 56), _range(1, 23, 4, 56), True),
+        (_range(1, 23, 4, 56), _range(1, 23, 4, 57), False),
+        (_range(1, 23, 4, 56), _range(1, 23, 7, 56), False),
     ],
 )
 def test_range_equality(a, b, expected):
@@ -32,5 +28,5 @@ def test_range_equality(a, b, expected):
 
 
 def test_range_repr():
-    a = lsp.Range(lsp.Position(1, 23), lsp.Position(4, 56))
+    a = _range(1, 23, 4, 56)
     hamcrest.assert_that(f"{a!r}", hamcrest.is_("1:23-4:56"))

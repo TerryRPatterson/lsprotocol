@@ -3,11 +3,9 @@
 
 from typing import Optional, Union
 
-import attrs
 import hamcrest
 import pytest
-from cattrs.errors import ClassValidationError
-from lsprotocol import converters as cv
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from lsprotocol import types as lsp
 
 
@@ -23,21 +21,19 @@ def test_simple():
         "code": "C0114:missing-module-docstring",
         "source": "my_lint",
     }
-    converter = cv.get_converter()
-    obj = converter.structure(data, lsp.Diagnostic)
+    obj = lsp.Diagnostic.model_validate(data)
     hamcrest.assert_that(obj, hamcrest.instance_of(lsp.Diagnostic))
 
 
 def test_numeric_validation():
     """Ensure that out of range numbers raise exception."""
     data = {"line": -1, "character": 0}
-    converter = cv.get_converter()
-    with pytest.raises((ClassValidationError, ValueError)):
-        converter.structure(data, lsp.Position)
+    with pytest.raises((ValidationError, ValueError)):
+        lsp.Position.model_validate(data)
 
 
 def test_forward_refs():
-    """Test that forward references are handled correctly by cattrs converter."""
+    """Test that forward references are handled correctly."""
     data = {
         "uri": "something.py",
         "diagnostics": [
@@ -79,8 +75,7 @@ def test_forward_refs():
             },
         ],
     }
-    converter = cv.get_converter()
-    obj = converter.structure(data, lsp.PublishDiagnosticsParams)
+    obj = lsp.PublishDiagnosticsParams.model_validate(data)
     hamcrest.assert_that(obj, hamcrest.instance_of(lsp.PublishDiagnosticsParams))
 
 
@@ -117,8 +112,7 @@ def test_forward_refs():
 )
 def test_union_with_complex_type(data):
     """Ensure types with multiple possible resolutions are handled correctly."""
-    converter = cv.get_converter()
-    obj = converter.structure(data, lsp.TextDocumentRegistrationOptions)
+    obj = lsp.TextDocumentRegistrationOptions.model_validate(data)
     hamcrest.assert_that(obj, hamcrest.instance_of(lsp.TextDocumentRegistrationOptions))
 
 
@@ -163,10 +157,9 @@ def test_keyword_field():
         ],
     }
 
-    converter = cv.get_converter()
-    obj = converter.structure(data, lsp.CallHierarchyIncomingCall)
+    obj = lsp.CallHierarchyIncomingCall.model_validate(data)
     hamcrest.assert_that(obj, hamcrest.instance_of(lsp.CallHierarchyIncomingCall))
-    rev = converter.unstructure(obj, lsp.CallHierarchyIncomingCall)
+    rev = obj.model_dump(mode="json", by_alias=True)
     hamcrest.assert_that(rev, hamcrest.is_(data))
 
 
@@ -186,11 +179,10 @@ def test_keyword_field():
 )
 def test_LSPAny(data):
     """Ensure that broad primitive and custom type alias is handled correctly."""
-    converter = cv.get_converter()
-    obj = converter.structure(data, lsp.DidChangeConfigurationParams)
+    obj = lsp.DidChangeConfigurationParams.model_validate(data)
     hamcrest.assert_that(obj, hamcrest.instance_of(lsp.DidChangeConfigurationParams))
     hamcrest.assert_that(
-        converter.unstructure(obj, lsp.DidChangeConfigurationParams),
+        obj.model_dump(mode="json", by_alias=True),
         hamcrest.is_(data),
     )
 
@@ -203,22 +195,20 @@ def test_LSPAny(data):
     ],
 )
 def test_ParameterInformation(data):
-    converter = cv.get_converter()
-    obj = converter.structure(data, lsp.ParameterInformation)
+    obj = lsp.ParameterInformation.model_validate(data)
     hamcrest.assert_that(obj, hamcrest.instance_of(lsp.ParameterInformation))
     hamcrest.assert_that(
-        converter.unstructure(obj, lsp.ParameterInformation),
+        obj.model_dump(mode="json", by_alias=True),
         hamcrest.is_(data),
     )
 
 
 def test_completion_item():
     data = dict(label="example", documentation="This is documented")
-    converter = cv.get_converter()
-    obj = converter.structure(data, lsp.CompletionItem)
+    obj = lsp.CompletionItem.model_validate(data)
     hamcrest.assert_that(obj, hamcrest.instance_of(lsp.CompletionItem))
     hamcrest.assert_that(
-        converter.unstructure(obj, lsp.CompletionItem),
+        obj.model_dump(mode="json", by_alias=True),
         hamcrest.is_(data),
     )
 
@@ -257,11 +247,10 @@ def test_notebook_change_event():
         ],
     }
 
-    converter = cv.get_converter()
-    obj = converter.structure(data, lsp.DidOpenNotebookDocumentParams)
+    obj = lsp.DidOpenNotebookDocumentParams.model_validate(data)
     hamcrest.assert_that(obj, hamcrest.instance_of(lsp.DidOpenNotebookDocumentParams))
     hamcrest.assert_that(
-        converter.unstructure(obj, lsp.DidOpenNotebookDocumentParams),
+        obj.model_dump(mode="json", by_alias=True),
         hamcrest.is_(data),
     )
 
@@ -269,37 +258,36 @@ def test_notebook_change_event():
 def test_notebook_sync_options():
     data = {"notebookSelector": [{"cells": [{"language": "python"}]}]}
 
-    converter = cv.get_converter()
-    obj = converter.structure(data, lsp.NotebookDocumentSyncOptions)
+    obj = lsp.NotebookDocumentSyncOptions.model_validate(data)
     hamcrest.assert_that(obj, hamcrest.instance_of(lsp.NotebookDocumentSyncOptions))
     hamcrest.assert_that(
-        converter.unstructure(obj, lsp.NotebookDocumentSyncOptions),
+        obj.model_dump(mode="json", by_alias=True),
         hamcrest.is_(data),
-    )
-
-
-@attrs.define
-class _PosEncoding:
-    """Defines the capabilities provided by a language
-    server."""
-
-    position_encoding: Optional[Union[lsp.PositionEncodingKind, str]] = attrs.field(
-        default=None
     )
 
 
 @pytest.mark.parametrize("e", [None, "utf-8", "utf-16", "utf-32", "something"])
 def test_position_encoding_kind(e):
     data = {"positionEncoding": e}
-    converter = cv.get_converter()
-    obj = converter.structure(data, _PosEncoding)
+
+    class _PosEncoding(BaseModel):
+        model_config = ConfigDict(
+            alias_generator=lsp._to_camel_case, populate_by_name=True
+        )
+        position_encoding: Optional[Union[lsp.PositionEncodingKind, str]] = Field(
+            default=None, exclude_if=lsp._exclude_if_none
+        )
+
+    obj = _PosEncoding.model_validate(data)
     hamcrest.assert_that(obj, hamcrest.instance_of(_PosEncoding))
 
     if e is None:
-        hamcrest.assert_that(converter.unstructure(obj, _PosEncoding), hamcrest.is_({}))
+        hamcrest.assert_that(
+            obj.model_dump(mode="json", by_alias=True), hamcrest.is_({})
+        )
     else:
         hamcrest.assert_that(
-            converter.unstructure(obj, _PosEncoding), hamcrest.is_(data)
+            obj.model_dump(mode="json", by_alias=True), hamcrest.is_(data)
         )
 
 
@@ -309,10 +297,9 @@ def test_prepare_rename_response():
         "jsonrpc": "2.0",
         "result": None,
     }
-    converter = cv.get_converter()
-    obj = converter.structure(data, lsp.PrepareRenameResponse)
+    obj = lsp.PrepareRenameResponse.model_validate(data)
     hamcrest.assert_that(obj, hamcrest.instance_of(lsp.PrepareRenameResponse))
     hamcrest.assert_that(
-        converter.unstructure(obj, lsp.PrepareRenameResponse),
+        obj.model_dump(mode="json", by_alias=True),
         hamcrest.is_(data),
     )
